@@ -31,15 +31,18 @@ Yang terjadi (6 langkah, tampil di layar):
 
 1. Pemeriksaan awal (disk minimal 2 GB, database berjalan), unduh berkas rilis, lalu periksa
    checksum dan **tanda tangan digital** rilis. Tanda tangan tidak valid atau berkas rilis tidak
-   bisa diunduh = update dibatalkan tanpa mengubah apa pun.
+   bisa diunduh (setelah dicoba 3 kali) = update dibatalkan tanpa mengubah apa pun; periksa
+   jaringan server ke GitHub (`curl -fsSIL https://github.com/PutuTobing/balesin/releases/download/v<versi>/VERSION`)
+   lalu ulangi perintah yang sama.
 2. **Backup penuh** otomatis (berkas `…-sebelum-update-v<versi>.tar.enc`).
 3. Tarik image versi baru. Bila gagal, berhenti tanpa mengubah apa pun.
 4. Perbarui struktur database dalam satu transaksi. Bila gagal, dibatalkan seluruhnya dan versi
    lama tetap berjalan.
-5. Nyalakan versi baru, tunggu semua layanan sehat.
+5. Nyalakan versi baru, tunggu semua layanan sehat, lalu pastikan kontainer yang berjalan
+   memang versi baru (bukan sekadar sehat).
 6. Simpan nomor versi baru dan berkas pendukungnya.
 
-**Rollback otomatis**: bila versi baru tidak sehat di langkah 5 (atau pembaruan database gagal
+**Rollback otomatis**: bila versi baru tidak sehat atau ternyata bukan versi yang diminta di langkah 5 (atau pembaruan database gagal
 setelah sebagian diterapkan), Balesin kembali ke versi lama sendiri. Bila struktur database
 sudah berubah, database dipulihkan dari backup langkah 2. Log kegagalan disimpan di
 `/opt/balesin/logs/update-gagal-<versi>-<waktu>.log`.
@@ -53,6 +56,15 @@ versi baru.
 
 Tips:
 
+- Server yang dipasang dengan installer **v1.0.0**: installer itu menulis
+  `BALESIN_REQUIRE_SIGNATURE=0` di `.env`. Ubah sendiri ke `1` sekarang
+  (`sudo sed -i 's/^BALESIN_REQUIRE_SIGNATURE=.*/BALESIN_REQUIRE_SIGNATURE=1/' /opt/balesin/.env`).
+  CLI `balesin` 1.1.1 ke atas dan `install.sh` 1.1.1 ke atas juga mengubahnya **sekali** secara
+  otomatis (dengan pemberitahuan) dan mencatat `BALESIN_SIGNATURE_POLICY_MIGRATED=1`; setelah itu
+  nilai yang Anda isi sendiri dihormati. Ingat: `update` dijalankan oleh CLI yang **sedang
+  terpasang**, jadi perbaikan CLI baru berlaku mulai update sesudahnya.
+- `sudo balesin status` menampilkan **versi yang benar-benar berjalan**. Bila berbeda dari yang
+  tercatat, `sudo balesin update` membetulkan catatannya lalu melanjutkan update.
 - Jalankan update di **jam sepi**. Bila rollback sampai memulihkan database, pesan yang masuk
   selama beberapa menit proses update bisa hilang. Setelah rollback, periksa chat terbaru di
   inbox dan di WhatsApp Manager.

@@ -38,6 +38,12 @@ HEALTH_TIMEOUT="${BALESIN_HEALTH_TIMEOUT:-180}"
 readonly COSIGN_VERSION="v3.1.4"
 readonly COSIGN_SHA256_AMD64="424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa"
 readonly COSIGN_SHA256_ARM64="ade83b7aac62e131cacfe96d958948b2150cc9efec46a570a2649b8e27dedad2"
+# Kanal rilis resmi (sama dengan DEFAULT_RELEASE_BASE di deploy/install.sh).
+readonly OFFICIAL_RELEASE_BASE="https://github.com/PutuTobing/balesin/releases/download/v{VERSI}"
+# Unduhan berkas rilis: percobaan per berkas (jeda 5 s, 10 s) × batas waktu per percobaan (detik).
+# Paling lama ±3 menit per berkas sebelum update dibatalkan.
+readonly RELEASE_FETCH_ATTEMPTS=3
+readonly RELEASE_FETCH_TIMEOUT=60
 
 # ── Tampilan ────────────────────────────────────────────────────────────────────────────────────
 if [[ -t 1 ]]; then
@@ -418,23 +424,46 @@ release_source() {
   printf '%s' "${BALESIN_RELEASE_BASE_OVERRIDE:-$base}"
 }
 
+# Folder/URL rilis satu versi ({VERSI} sudah diganti); kosong bila BALESIN_RELEASE_BASE kosong.
+release_url() {
+  local base
+  base="$(release_source)"
+  printf '%s' "${base//\{VERSI\}/$1}"
+}
+
+# download <url> <berkas>: unduh https dengan percobaan ulang singkat untuk gangguan jaringan sesaat
+# (insiden 24 Nov 2026: satu kali timeout 60 detik langsung menggagalkan unduhan rilis).
+download() {
+  local url="$1" out="$2" attempt
+  for ((attempt = 1; attempt <= RELEASE_FETCH_ATTEMPTS; attempt++)); do
+    if curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 20 --max-time "$RELEASE_FETCH_TIMEOUT" \
+      "$url" -o "$out"; then
+      return 0
+    fi
+    ((attempt < RELEASE_FETCH_ATTEMPTS)) || break
+    warn "Unduhan ${url##*/} gagal (percobaan $attempt dari $RELEASE_FETCH_ATTEMPTS); mencoba lagi dalam $((attempt * 5)) detik ..."
+    sleep $((attempt * 5))
+  done
+  rm -f "$out"
+  return 1
+}
+
 # fetch_release <versi> <folder-tujuan>: unduh docker-compose.yml, Caddyfile, balesin + SHA256SUMS.
 fetch_release() {
-  local version="$1" dest="$2" base src file
-  base="$(release_source)"
-  [[ -n "$base" ]] || return 1
-  src="${base//\{VERSI\}/$version}"
+  local version="$1" dest="$2" src file
+  src="$(release_url "$version")"
+  [[ -n "$src" ]] || return 1
   for file in docker-compose.yml Caddyfile balesin SHA256SUMS; do
     if [[ "$src" == http*://* ]]; then
-      curl -fsSL --proto '=https' --tlsv1.2 --max-time 60 "$src/$file" -o "$dest/$file" || return 1
+      download "$src/$file" "$dest/$file" || return 1
     else
       cp "$src/$file" "$dest/$file" 2>/dev/null || return 1
     fi
   done
   # Tanda tangan opsional (rilis lama/lokal tidak punya).
   if [[ "$src" == http*://* ]]; then
-    curl -fsSL --proto '=https' --tlsv1.2 --max-time 60 "$src/SHA256SUMS.sigstore.json" \
-      -o "$dest/SHA256SUMS.sigstore.json" 2>/dev/null || rm -f "$dest/SHA256SUMS.sigstore.json"
+    download "$src/SHA256SUMS.sigstore.json" "$dest/SHA256SUMS.sigstore.json" 2>/dev/null ||
+      rm -f "$dest/SHA256SUMS.sigstore.json"
   else
     cp "$src/SHA256SUMS.sigstore.json" "$dest/" 2>/dev/null || true
   fi
@@ -471,13 +500,26 @@ verify_release_signature() {
 }
 
 # Kebijakan tanda tangan (audit akhir A4): sejak rilis bertanda tangan pertama (v1.0.0) tanda tangan
-# cosign WAJIB. .env tanpa BALESIN_REQUIRE_SIGNATURE (instalasi lama) disetel 1; nilai yang sudah
-# ada (termasuk 0 yang sengaja diisi admin) tidak diubah. Bila wajib dan cosign belum ada, cosign
-# dipasang (versi dipin + checksum) — gagal = update dibatalkan sebelum apa pun berubah.
+# cosign WAJIB. .env tanpa BALESIN_REQUIRE_SIGNATURE (instalasi lama) disetel 1. Bila wajib dan
+# cosign belum ada, cosign dipasang (versi dipin + checksum) — gagal = update dibatalkan sebelum apa
+# pun berubah.
+# Migrasi sekali (BALESIN_SIGNATURE_POLICY_MIGRATED): installer rilis v1.0.0 menulis
+# BALESIN_REQUIRE_SIGNATURE=0 sebagai BAWAAN (tag v1.0.0 dibuat sebelum perubahan "wajib bawaan"
+# masuk), jadi nilai 0 tanpa penanda itu bukan pilihan admin. Untuk kanal rilis resmi nilai itu
+# dinaikkan ke 1 dengan pemberitahuan; sesudah penanda ada, nilai apa pun (termasuk 0 yang diisi
+# admin) dihormati. Variabel lingkungan BALESIN_REQUIRE_SIGNATURE = pilihan eksplisit, .env tidak
+# disentuh.
 ensure_signature_policy() {
   if ! grep -qE '^BALESIN_REQUIRE_SIGNATURE=' "$ENV_FILE"; then
     env_set BALESIN_REQUIRE_SIGNATURE 1
     ok "BALESIN_REQUIRE_SIGNATURE=1 ditambahkan ke .env (tanda tangan rilis wajib)"
+  fi
+  if [[ -z "${BALESIN_REQUIRE_SIGNATURE:-}" && "$(env_get BALESIN_SIGNATURE_POLICY_MIGRATED)" != "1" ]]; then
+    if [[ "$(env_get BALESIN_REQUIRE_SIGNATURE)" != "1" && "$(release_source)" == "$OFFICIAL_RELEASE_BASE" ]]; then
+      env_set BALESIN_REQUIRE_SIGNATURE 1
+      warn "BALESIN_REQUIRE_SIGNATURE di .env diubah ke 1: nilai 0 sebelumnya bawaan installer v1.0.0, bukan pilihan Anda. Tanda tangan rilis kini wajib diverifikasi. Bila memang sengaja tidak wajib (hanya untuk rilis uji/lokal), isi lagi BALESIN_REQUIRE_SIGNATURE=0 — nilai itu tidak akan diubah lagi."
+    fi
+    env_set BALESIN_SIGNATURE_POLICY_MIGRATED 1
   fi
   local require
   require="${BALESIN_REQUIRE_SIGNATURE:-$(env_get BALESIN_REQUIRE_SIGNATURE)}"
@@ -521,6 +563,66 @@ images_present() {
   done
 }
 
+# compose_targets_version <berkas-compose> <versi>: 0 bila SETIAP image Balesin (api/migrate, worker,
+# web) di berkas itu mengikuti ${BALESIN_VERSION} atau ber-tag <versi>. Compose rilis mengunci image
+# ke tag@digest versinya sendiri, jadi BALESIN_VERSION tidak berpengaruh padanya — insiden 24 Nov 2026:
+# compose rilis 1.0.0 dipakai untuk "update" ke 1.1.0, 1.0.0 tetap berjalan, dilaporkan sukses.
+# Gagal: mencetak tag yang ditemukan (atau "?" bila image Balesin tidak terbaca).
+compose_targets_version() {
+  local file="$1" version="$2" ref tag found=0 wrong=""
+  while IFS= read -r ref; do
+    found=$((found + 1))
+    [[ "$ref" == *'${BALESIN_VERSION'* ]] && continue
+    ref="${ref%%@*}"
+    tag="${ref##*:}"
+    [[ "$tag" == "$version" ]] || wrong="$tag"
+  done < <(sed -nE 's/^ +image: *(.*-(api|worker|web):.*[^ ]) *$/\1/p' "$file" 2>/dev/null)
+  if ((found < 3)); then
+    printf '?'
+    return 1
+  fi
+  [[ -z "$wrong" ]] && return 0
+  printf '%s' "$wrong"
+  return 1
+}
+
+# running_version [berkas-compose]: versi yang BENAR-BENAR berjalan menurut kontainer api, worker,
+# web (tag image + label org.opencontainers.image.version bila ada). Berhasil = ketiganya sama →
+# versi dicetak; selain itu keterangan singkat dicetak dan 1.
+running_version() {
+  local file="${1:-$COMPOSE_FILE}" service id ref tag label version=""
+  for service in "${APP_SERVICES[@]}"; do
+    id="$(compose_with "$file" ps -q "$service" 2>/dev/null | head -n 1 || true)"
+    if [[ -z "$id" ]]; then
+      printf '%s tidak berjalan' "$service"
+      return 1
+    fi
+    ref="$(docker inspect -f '{{.Config.Image}}' "$id" 2>/dev/null || true)"
+    ref="${ref%%@*}"
+    tag="${ref##*:}"
+    if [[ "$ref" != *:* || "$tag" == */* || -z "$tag" ]]; then
+      printf 'image %s tanpa tag versi' "$service"
+      return 1
+    fi
+    # Label versi hanya dipercaya untuk api/worker: image web mewarisi label versi nginx dari base
+    # image bila dibangun tanpa --label (build lokal); rilis.yml selalu menimpanya.
+    label=""
+    if [[ "$service" != web ]]; then
+      label="$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$id" 2>/dev/null || true)"
+    fi
+    if [[ -n "$label" && "$label" != "<no value>" && "$label" != "$tag" ]]; then
+      printf '%s %s (label image %s)' "$service" "$tag" "$label"
+      return 1
+    fi
+    if [[ -n "$version" && "$tag" != "$version" ]]; then
+      printf 'campuran (%s, %s %s)' "$version" "$service" "$tag"
+      return 1
+    fi
+    version="$tag"
+  done
+  printf '%s' "$version"
+}
+
 # ── Perintah ────────────────────────────────────────────────────────────────────────────────────
 cmd_version() {
   require_root version
@@ -539,6 +641,17 @@ cmd_status() {
   echo
   compose ps --format 'table {{.Service}}\t{{.Status}}'
   echo
+
+  local running
+  if running="$(running_version)"; then
+    if [[ "$running" == "$(env_get BALESIN_VERSION)" ]]; then
+      ok "Versi yang berjalan: $running"
+    else
+      warn "Versi yang berjalan $running, tetapi .env mencatat $(env_get BALESIN_VERSION). Jalankan: sudo balesin update"
+    fi
+  else
+    warn "Versi yang berjalan tidak terbaca: $running"
+  fi
 
   ready="$(gateway_get /ready || true)"
   if [[ "$ready" == *'"status":"ok"'* ]]; then
@@ -656,7 +769,8 @@ cmd_restore() {
 cmd_update() {
   require_root update
   require_install
-  local target="" arg current prefix stage before after backup ts failed_log rollback_reason=""
+  local target="" arg current prefix stage before after backup ts failed_log rollback_reason="" running wrong
+  local version_pattern='^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$'
   for arg in "$@"; do
     case "$arg" in
       --yes) ASSUME_YES=1 ;;
@@ -665,13 +779,22 @@ cmd_update() {
     esac
   done
   target="${target#v}"
-  current="$(env_get BALESIN_VERSION)"
   prefix="$(env_get BALESIN_IMAGE_PREFIX)"
   if [[ -z "$target" ]]; then
     target="$(latest_version || true)"
     [[ -n "$target" ]] || die "Versi terbaru tidak bisa diperiksa. Sebutkan versinya: sudo balesin update 0.2.0"
   fi
-  [[ "$target" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]] || die "Format versi tidak valid: $target"
+  [[ "$target" =~ $version_pattern ]] || die "Format versi tidak valid: $target"
+  acquire_lock
+  current="$(env_get BALESIN_VERSION)"
+  # Versi tercatat di .env dicocokkan dengan yang benar-benar berjalan: update lama (CLI ≤ 1.1.0) bisa
+  # mencatat versi baru padahal image lama tetap berjalan. Catatan dibetulkan dulu supaya backup,
+  # pesan, dan rollback memakai versi yang benar.
+  if running="$(running_version)" && [[ "$running" != "$current" && "$running" =~ $version_pattern ]]; then
+    warn "Tercatat versi $current di .env, tetapi yang berjalan versi $running (update sebelumnya tidak benar-benar berganti versi). Catatan versi dibetulkan ke $running."
+    env_set BALESIN_VERSION "$running"
+    current="$running"
+  fi
   if [[ "$target" == "$current" && "${BALESIN_FORCE:-0}" != "1" ]]; then
     ok "Sudah versi $current."
     return 0
@@ -679,7 +802,6 @@ cmd_update() {
   if ! version_le "$current" "$target"; then
     die "Turun versi ($current → $target) tidak didukung lewat update. Pakai restore dari backup versi itu."
   fi
-  acquire_lock
   info "${BOLD}Update Balesin $current → $target${RESET}"
 
   step "1/6 Pemeriksaan awal"
@@ -697,16 +819,29 @@ cmd_update() {
     BALESIN_VERSION="$target" compose_with "$stage/docker-compose.yml" config -q ||
       die "Berkas compose versi $target tidak valid dengan .env ini."
     ok "Berkas rilis $target diunduh dan diperiksa"
-  else
-    # Tanpa berkas rilis tidak ada tanda tangan yang bisa diperiksa (image ditarik berdasarkan tag):
-    # bila tanda tangan wajib, update ditolak, bukan diam-diam memakai compose lama.
-    if [[ "${BALESIN_REQUIRE_SIGNATURE:-$(env_get BALESIN_REQUIRE_SIGNATURE)}" == "1" ]]; then
-      die "Berkas rilis $target tidak bisa diunduh dari BALESIN_RELEASE_BASE, padahal tanda tangan rilis wajib. Update dibatalkan; versi sekarang tetap berjalan."
-    fi
-    warn "Berkas rilis $target tidak tersedia dari BALESIN_RELEASE_BASE; berkas compose sekarang dipakai."
+  elif [[ "${BALESIN_NO_PULL:-0}" == "1" &&
+    "${BALESIN_REQUIRE_SIGNATURE:-$(env_get BALESIN_REQUIRE_SIGNATURE)}" != "1" ]] &&
+    compose_targets_version "$COMPOSE_FILE" "$target" >/dev/null; then
+    # Jalur pengembang saja (image lokal, tanda tangan tidak wajib, compose mengikuti
+    # ${BALESIN_VERSION} — bukan compose rilis yang mengunci digest versi lain).
+    warn "Berkas rilis $target tidak tersedia; berkas compose sekarang dipakai dengan image lokal (BALESIN_NO_PULL=1)."
     cp "$COMPOSE_FILE" "$stage/docker-compose.yml"
     rm -f "$stage/balesin" "$stage/Caddyfile"
+  else
+    # Tanpa berkas rilis versi target, update ditolak — compose sekarang mengunci image versi lama,
+    # jadi "update" dengannya hanya menjalankan ulang versi lama (insiden 24 Nov 2026).
+    local src
+    src="$(release_url "$target")"
+    [[ -n "$src" ]] || die "BALESIN_RELEASE_BASE kosong di $ENV_FILE, berkas rilis $target tidak bisa diambil. Update dibatalkan; versi $current tetap berjalan, tidak ada yang diubah."
+    [[ "$src" == http*://* ]] ||
+      die "Berkas rilis $target tidak lengkap di folder $src. Update dibatalkan; versi $current tetap berjalan, tidak ada yang diubah."
+    die "Berkas rilis $target tidak bisa diunduh dari $src (sudah dicoba $RELEASE_FETCH_ATTEMPTS kali per berkas). Update dibatalkan; versi $current tetap berjalan, tidak ada yang diubah.
+  Periksa jaringan server ke unduhan GitHub, mis.: curl -fsSIL $src/VERSION
+  Bila berhasil, ulangi: sudo balesin update $target"
   fi
+  # Pengaman terakhir: berkas compose yang dipakai harus benar-benar merujuk image versi target.
+  wrong="$(compose_targets_version "$stage/docker-compose.yml" "$target")" ||
+    die "Berkas compose untuk update merujuk image versi ${wrong:-?}, bukan $target. Update dibatalkan; versi $current tetap berjalan."
 
   step "2/6 Backup sebelum update"
   do_backup "sebelum-update-v$target"
@@ -738,7 +873,13 @@ cmd_update() {
 
   if [[ -z "$rollback_reason" ]]; then
     step "5/6 Menjalankan versi $target"
-    if BALESIN_VERSION="$target" start_and_check "$stage/docker-compose.yml"; then
+    if ! BALESIN_VERSION="$target" start_and_check "$stage/docker-compose.yml"; then
+      rollback_reason="layanan versi $target tidak sehat"
+    elif ! running="$(BALESIN_VERSION="$target" running_version "$stage/docker-compose.yml")" ||
+      [[ "$running" != "$target" ]]; then
+      # Sehat saja tidak cukup: versi tidak disimpan sebelum terbukti versi target yang berjalan.
+      rollback_reason="yang berjalan bukan versi $target (${running:-tidak terbaca})"
+    else
       step "6/6 Menyimpan"
       env_set BALESIN_VERSION "$target"
       if [[ -f "$stage/balesin" ]]; then
@@ -747,10 +888,9 @@ cmd_update() {
         install -m 600 "$stage/Caddyfile" "$BALESIN_HOME/Caddyfile.new" && mv -f "$BALESIN_HOME/Caddyfile.new" "$BALESIN_HOME/Caddyfile"
         install -m 755 "$stage/balesin" "$BALESIN_HOME/balesin.new" && mv -f "$BALESIN_HOME/balesin.new" "$BALESIN_HOME/balesin"
       fi
-      ok "Balesin sekarang versi $target."
+      ok "Balesin sekarang versi $target (terverifikasi dari kontainer yang berjalan)."
       return 0
     fi
-    rollback_reason="layanan versi $target tidak sehat"
   fi
 
   # ── Rollback ──

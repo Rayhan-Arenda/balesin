@@ -253,8 +253,10 @@ describe('A4 diterapkan: tanda tangan rilis wajib sejak v1.0.0', () => {
   it('install.sh: bawaan BALESIN_REQUIRE_SIGNATURE = 1 (nilai .env lama tetap dihormati)', () => {
     expect(installer).toMatch(/^readonly DEFAULT_REQUIRE_SIGNATURE=1$/m);
     expect(installer).toMatch(
-      /^BALESIN_REQUIRE_SIGNATURE=\$\(keep_or BALESIN_REQUIRE_SIGNATURE "\$\{BALESIN_REQUIRE_SIGNATURE:-\$DEFAULT_REQUIRE_SIGNATURE\}"\)$/m,
+      /^ {2}require_signature="\$\(keep_or BALESIN_REQUIRE_SIGNATURE "\$\{BALESIN_REQUIRE_SIGNATURE:-\$DEFAULT_REQUIRE_SIGNATURE\}"\)"$/m,
     );
+    // Nilai 0 bawaan installer v1.0.0 dinaikkan sekali (update-versi-berjalan-deploy.test.ts).
+    expect(installer).toMatch(/^BALESIN_REQUIRE_SIGNATURE=\$require_signature$/m);
     expect(code(installer)).not.toMatch(/BALESIN_REQUIRE_SIGNATURE:-0\}/);
     // .env ditulis (write_env) SEBELUM berkas rilis diunduh, jadi cosign wajib terpasang dan
     // tanda tangan wajib valid pada instalasi baru.
@@ -279,10 +281,12 @@ describe('A4 diterapkan: tanda tangan rilis wajib sejak v1.0.0', () => {
     const update = fn(cli, 'cmd_update');
     expect(update.indexOf('ensure_signature_policy')).toBeGreaterThan(-1);
     expect(update.indexOf('ensure_signature_policy')).toBeLessThan(update.indexOf('fetch_release'));
-    // Berkas rilis tidak bisa diunduh + tanda tangan wajib = ditolak (bukan jatuh ke compose lama).
+    // Berkas rilis tidak bisa diunduh = ditolak (bukan jatuh ke compose lama). Compose lama hanya
+    // untuk jalur pengembang TANPA tanda tangan wajib — rinciannya di update-versi-berjalan-deploy.test.ts.
     expect(update).toMatch(
-      /BALESIN_REQUIRE_SIGNATURE:-\$\(env_get BALESIN_REQUIRE_SIGNATURE\)\}" == "1" \]\]; then\n\s+die "Berkas rilis \$target tidak bisa diunduh/,
+      /BALESIN_REQUIRE_SIGNATURE:-\$\(env_get BALESIN_REQUIRE_SIGNATURE\)\}" != "1" \]\] &&/,
     );
+    expect(update).toMatch(/die "Berkas rilis \$target tidak bisa diunduh/);
   });
 
   it('versi cosign dan SHA-256 di CLI sama dengan installer', () => {

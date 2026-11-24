@@ -1,7 +1,7 @@
 # Progress
 
-**Fase aktif:** 9 — Modul Email (`docs/PRD-EMAIL.md`). 9.0, 9.1, 9A, 9B SELESAI — **dirilis v1.1.0** (24 Nov, PR #8 → `e8c1316`, Rilis run 45310874741 hijau); server tinggal `sudo balesin update`; **9C–9E menunggu keputusan Tobing**
-**Terakhir diperbarui:** 2026-11-24 (9A+9B di-merge ke `dev`, E2E penuh hijau + spec menu Email)
+**Fase aktif:** 9 — Modul Email (`docs/PRD-EMAIL.md`). 9.0, 9.1, 9A, 9B SELESAI — **dirilis v1.1.0** (24 Nov, PR #8 → `e8c1316`, Rilis run 45310874741 hijau); server: naik ke 1.1.0 lewat langkah manual BUTUH-TOBING #23 (insiden update); perbaikan CLI = **kandidat 1.1.1** di `dev`; **9C–9E menunggu keputusan Tobing**
+**Terakhir diperbarui:** 2026-11-24 (perbaikan `balesin update` — kandidat 1.1.1)
 
 ## Selesai
 
@@ -109,6 +109,7 @@
 - **Penutupan 9A+9B** (merge `wip/9a` → `dev` sekali, DECISIONS 23 Nov): E2E penuh 287 lulus/0 gagal (3 worker; tes basi diperbaiki 80378ff), spec baru `e2e/tests/email-menu.spec.ts` (wizard + tes koneksi, verifikasi, baca + gambar pelacak diblokir, balas + batalkan kirim, akses CS/Teknisi, HP 390) hijau 2×; lint/prettier/typecheck/build/check:deps bersih. Sinkron susulan saat IDLE tersambung (5aa9cd7).
 - **Ditunda ke 9C:** batas kirim → UI Email, `acc_` di daftar pengirim, baki outbox, security P2-R1/R2/R3 (lihat review 9B), I-5aa-1 (Origin-Agent-Cluster dari gateway), E2E lokal sebaiknya 3 worker.
 - **Rilis v1.1.0 SELESAI** (24 Nov): CI PR #8 hijau setelah perbaikan lint OOM (heap 8 GB), tes web peka tanggal/Node 22, dan penjaga pola 403 modul Email (review security AMAN). GitHub Release + image bertanda tangan terbit. Sisa: `sudo balesin update` di server (Tobing). 9C–9E menunggu keputusan Tobing.
+- **Insiden update produksi 1.0.0 → 1.1.0 (24 Nov) → kandidat 1.1.1** (`deploy/balesin`, `deploy/install.sh`): unduhan rilis timeout → CLI v1.0.0 memakai compose lama (image terkunci digest 1.0.0) dan mencatat 1.1.0 = sukses palsu; tanda tangan wajib tidak berlaku karena tag v1.0.0 mendahului commit "wajib bawaan" (installer menulis `BALESIN_REQUIRE_SIGNATURE=0`). Perbaikan: berkas rilis tak terambil = batal (compose lama hanya jalur pengembang tanpa kunci digest), versi disimpan hanya bila kontainer yang berjalan = target (selain itu rollback), unduhan dicoba 3×, catatan versi yang salah dibetulkan di awal `update`, `status` menampilkan versi berjalan, migrasi sekali `BALESIN_REQUIRE_SIGNATURE` 0 → 1 (penanda `BALESIN_SIGNATURE_POLICY_MIGRATED`). Tes `update-versi-berjalan-deploy.test.ts` (bash + stub, replay insiden). Server: langkah manual BUTUH-TOBING #23. Rilis 1.1.1 = PR dev → main + tag.
 
 ## Sedang dikerjakan (posisi 0efafe4)
 - **Berikutnya: Fase 9 — Modul Email** (ditambahkan 22 Nov atas permintaan Tobing): spesifikasi

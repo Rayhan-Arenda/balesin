@@ -267,6 +267,27 @@ Installer dan `balesin update` memasang cosign bila belum ada (versi dipin + che
 atau yang berkasnya tidak bisa diunduh (update tidak lagi jatuh ke compose lama). `BALESIN_REQUIRE_SIGNATURE=0`
 di `.env` hanya untuk uji/rilis lokal.
 
+**Pengaman versi (1.1.1, insiden 24 Nov 2026).** Installer rilis **v1.0.0** dibuat dari commit
+sebelum "tanda tangan wajib bawaan" masuk, jadi menulis `BALESIN_REQUIRE_SIGNATURE=0`, dan CLI
+v1.0.0/v1.1.0 dengan nilai itu jatuh ke compose lama saat unduhan rilis gagal — compose rilis
+mengunci image versi lamanya (tag@digest), sehingga versi lama berjalan lagi tetapi versi baru
+tercatat (sukses palsu). Sejak 1.1.1:
+- unduhan berkas rilis dicoba 3× (batas 60 detik per percobaan, jeda 5/10 detik); tetap gagal =
+  update dibatalkan sebelum apa pun berubah, dengan perintah `curl` untuk memeriksa jaringan.
+  Compose lama hanya dipakai di jalur pengembang (`BALESIN_NO_PULL=1`, tanda tangan tidak wajib,
+  compose mengikuti `${BALESIN_VERSION}`), dan compose yang dipakai selalu diperiksa merujuk image
+  versi target;
+- `BALESIN_VERSION` baru disimpan setelah tag image kontainer api/worker/web (dan label
+  `org.opencontainers.image.version` api/worker) yang berjalan = versi target; selain itu rollback;
+- `.env` yang mencatat versi berbeda dari yang berjalan dibetulkan di awal `update`;
+  `balesin status` menampilkan versi yang berjalan;
+- nilai `0` tanpa penanda `BALESIN_SIGNATURE_POLICY_MIGRATED` (bawaan installer v1.0.0) dinaikkan
+  **sekali** ke `1` oleh `update` dan `install.sh` bila kanal rilis = GitHub Release resmi, dengan
+  pemberitahuan; sesudah penanda ada, nilai admin dihormati. Variabel lingkungan
+  `BALESIN_REQUIRE_SIGNATURE` tetap pilihan eksplisit untuk satu perintah.
+`update` dijalankan CLI yang **sedang terpasang**: pengaman ini berlaku mulai update sesudah CLI
+1.1.1 terpasang.
+
 Diuji (Fase 7): update berhasil, layanan baru tidak sehat setelah migrasi baru (rollback memulihkan
 skema & data), dan migrasi gagal (dibatalkan tanpa restart).
 
@@ -381,6 +402,11 @@ Dijalankan Tobing (atau di-approve) setiap membuat tag `vX.Y.Z`:
    gagal menarik image. Uji: `docker logout ghcr.io; docker pull ghcr.io/pututobing/balesin-api:1.0.0`.
 
 ## 11. Catatan rilis
+
+- **1.1.1 (kandidat)** — perbaikan CLI `balesin update`: tidak lagi melapor sukses tanpa menjalankan
+  versi target; unduhan rilis dicoba ulang; tanda tangan wajib berlaku juga di instalasi dari
+  installer v1.0.0 (lihat §6 "Pengaman versi"). Server yang dipasang dari v1.0.0: isi
+  `BALESIN_REQUIRE_SIGNATURE=1` di `.env` sendiri sebelum update berikutnya.
 
 - **Migrasi 0007** (2FA wajib): Admin/Supervisor lama yang belum mendaftar 2FA lebih dari 72 jam
   langsung tertutup pendaftarannya setelah update — Owner membuka lagi lewat "Buka lagi pendaftaran

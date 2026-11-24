@@ -10,6 +10,7 @@ export default defineConfig({
     include: [
       'src/cli/security-review-fase7-deploy.test.ts',
       'src/cli/security-review-audit-akhir-deploy.test.ts',
+      'src/cli/update-versi-berjalan-deploy.test.ts',
     ],
   },
 });
