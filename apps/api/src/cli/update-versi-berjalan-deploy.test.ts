@@ -327,6 +327,21 @@ describe.skipIf(!bash)('perilaku (bash + stub)', { timeout: 60_000 }, () => {
       expect(explicit.envValue('BALESIN_REQUIRE_SIGNATURE')).toBe('0');
       expect(explicit.envValue('BALESIN_SIGNATURE_POLICY_MIGRATED')).toBeUndefined();
     });
+
+    // Review security 2026-11-24-update-cli S1: BALESIN_RELEASE_BASE_OVERRIDE (folder unduhan manual,
+    // jalur pemulihan BUTUH-TOBING #23) tidak boleh "menghabiskan" migrasi sekali — kanal yang
+    // tercatat di .env tetap resmi, jadi 0 bawaan installer v1.0.0 harus tetap dinaikkan ke 1.
+    it('S1: override folder sekali jalan tidak mengunci 0 bawaan v1.0.0 selamanya', () => {
+      const { call, envValue } = install({
+        env: { BALESIN_VERSION: '1.0.0', BALESIN_REQUIRE_SIGNATURE: '0' },
+        compose: pinnedCompose('1.0.0'),
+      });
+      const result = call('ensure_signature_policy', {
+        BALESIN_RELEASE_BASE_OVERRIDE: '/root/rilis-v{VERSI}',
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(envValue('BALESIN_REQUIRE_SIGNATURE')).toBe('1');
+    });
   });
 
   describe('balesin update (insiden 24 Nov 2026)', () => {

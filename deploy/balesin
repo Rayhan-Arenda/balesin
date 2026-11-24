@@ -515,7 +515,9 @@ ensure_signature_policy() {
     ok "BALESIN_REQUIRE_SIGNATURE=1 ditambahkan ke .env (tanda tangan rilis wajib)"
   fi
   if [[ -z "${BALESIN_REQUIRE_SIGNATURE:-}" && "$(env_get BALESIN_SIGNATURE_POLICY_MIGRATED)" != "1" ]]; then
-    if [[ "$(env_get BALESIN_REQUIRE_SIGNATURE)" != "1" && "$(release_source)" == "$OFFICIAL_RELEASE_BASE" ]]; then
+    # Kanal dari .env, bukan release_source: BALESIN_RELEASE_BASE_OVERRIDE (folder lokal / jalur
+    # pemulihan manual) tidak boleh menghabiskan migrasi sekali (review 2026-11-24-update-cli S1).
+    if [[ "$(env_get BALESIN_REQUIRE_SIGNATURE)" != "1" && "$(env_get BALESIN_RELEASE_BASE)" == "$OFFICIAL_RELEASE_BASE" ]]; then
       env_set BALESIN_REQUIRE_SIGNATURE 1
       warn "BALESIN_REQUIRE_SIGNATURE di .env diubah ke 1: nilai 0 sebelumnya bawaan installer v1.0.0, bukan pilihan Anda. Tanda tangan rilis kini wajib diverifikasi. Bila memang sengaja tidak wajib (hanya untuk rilis uji/lokal), isi lagi BALESIN_REQUIRE_SIGNATURE=0 — nilai itu tidak akan diubah lagi."
     fi
