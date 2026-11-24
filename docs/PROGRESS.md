@@ -1,6 +1,6 @@
 # Progress
 
-**Fase aktif:** 9 — Modul Email (`docs/PRD-EMAIL.md`). 9.0, 9.1, 9A, 9B SELESAI di `dev`; rilis v1.1.0 menunggu langkah Tobing; **9C–9E menunggu keputusan Tobing**
+**Fase aktif:** 9 — Modul Email (`docs/PRD-EMAIL.md`). 9.0, 9.1, 9A, 9B SELESAI — **dirilis v1.1.0** (24 Nov, PR #8 → `e8c1316`, Rilis run 45310874741 hijau); server tinggal `sudo balesin update`; **9C–9E menunggu keputusan Tobing**
 **Terakhir diperbarui:** 2026-11-24 (9A+9B di-merge ke `dev`, E2E penuh hijau + spec menu Email)
 
 ## Selesai
@@ -108,7 +108,7 @@
 - **9B SELESAI**: tulis/balas/teruskan, identitas + verifikasi (kode 6 digit / pencocokan lokal) + persetujuan Owner/Admin untuk identitas pribadi berdomain organisasi, tanda tangan, draf + salinan server, lampiran, batalkan kirim/outbox, salinan Terkirim, presence. Security 9B putaran 2 **AMAN** (+ tambahan 5aa9cd7 AMAN); kritikus 9B LOLOS 1 putaran (minor di "Poles desain"). Langkah Verifikasi di wizard, banner verifikasi, saran Gmail/Microsoft, panduan bab 10 (`docs/panduan/10-modul-email.md`).
 - **Penutupan 9A+9B** (merge `wip/9a` → `dev` sekali, DECISIONS 23 Nov): E2E penuh 287 lulus/0 gagal (3 worker; tes basi diperbaiki 80378ff), spec baru `e2e/tests/email-menu.spec.ts` (wizard + tes koneksi, verifikasi, baca + gambar pelacak diblokir, balas + batalkan kirim, akses CS/Teknisi, HP 390) hijau 2×; lint/prettier/typecheck/build/check:deps bersih. Sinkron susulan saat IDLE tersambung (5aa9cd7).
 - **Ditunda ke 9C:** batas kirim → UI Email, `acc_` di daftar pengirim, baki outbox, security P2-R1/R2/R3 (lihat review 9B), I-5aa-1 (Origin-Agent-Cluster dari gateway), E2E lokal sebaiknya 3 worker.
-- **Berikutnya:** rilis v1.1.0 (PR dev→main, tag, approve, `sudo balesin update`) — langkah Tobing. 9C–9E menunggu keputusan Tobing.
+- **Rilis v1.1.0 SELESAI** (24 Nov): CI PR #8 hijau setelah perbaikan lint OOM (heap 8 GB), tes web peka tanggal/Node 22, dan penjaga pola 403 modul Email (review security AMAN). GitHub Release + image bertanda tangan terbit. Sisa: `sudo balesin update` di server (Tobing). 9C–9E menunggu keputusan Tobing.
 
 ## Sedang dikerjakan (posisi 0efafe4)
 - **Berikutnya: Fase 9 — Modul Email** (ditambahkan 22 Nov atas permintaan Tobing): spesifikasi
