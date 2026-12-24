@@ -421,6 +421,16 @@ const escapeText = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
+ * Gambar luar yang diblokir terbaca sebagai "gambar disembunyikan", bukan jeda kosong acak. Piksel
+ * pelacak (0/1 px) dikecualikan supaya tidak muncul sebagai titik. Warna tetap: dokumen ini selalu
+ * berlatar putih dan tidak mengenal design token aplikasi.
+ */
+const BLOCKED_IMAGE_CSS =
+  'img[data-gambar-diblokir]' +
+  ['width', 'height'].map((side) => `:not([${side}="0"]):not([${side}="1"])`).join('') +
+  '{background:#f3f1ec;outline:1px dashed #c9c4b8;outline-offset:-1px}';
+
+/**
  * Dokumen HTML untuk iframe sandbox. Penanda diganti di sini (saat disajikan), bukan saat disimpan,
  * supaya token & keputusan "tampilkan gambar" tidak pernah tersimpan di database.
  */
@@ -447,6 +457,7 @@ export function renderMailViewDocument(input: MailViewDocumentInput): string {
     '<style>html,body{margin:0;padding:0;background:#fff;color:#1f2328}',
     'body{padding:16px;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-wrap:anywhere}',
     'img{max-width:100%;height:auto}table{max-width:100%}',
+    BLOCKED_IMAGE_CSS,
     '.balesin-teks{white-space:pre-wrap;font:inherit;margin:0}</style>',
     '</head><body>',
     body,

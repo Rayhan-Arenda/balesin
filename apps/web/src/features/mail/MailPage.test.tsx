@@ -129,6 +129,14 @@ describe('menu Email', () => {
     expect(nav.queryByRole('link', { name: t.nav.mail })).toBeNull();
   });
 
+  it('ringkasan kepala daftar tidak menulis angka nol', () => {
+    expect(m.summary(0, 4)).toBe('Semua sudah dibaca · 4 akun');
+    expect(m.summary(5, 4)).toBe('5 belum dibaca · 4 akun');
+    expect(m.folderSummary(0, 0)).toBe('kosong');
+    expect(m.folderSummary(0, 1200)).toBe('1.200 email');
+    expect(m.folderSummary(2, 1200)).toBe('2 belum dibaca · 1.200 email');
+  });
+
   it('kolom folder: gabungan + per akun (folder, jumlah, akun pribadi, perlu perhatian)', async () => {
     act(() => setMediaQuery(media.desktop, true));
     await renderApp('/email', withAccounts());

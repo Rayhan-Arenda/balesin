@@ -96,7 +96,7 @@ export function MailIdentitiesCard({ account }: { account: MailAccount }) {
 
   return (
     <section className={styles.card} aria-labelledby="alamat-pengirim-judul" id="alamat-pengirim">
-      <div className={styles.cardHeadRow}>
+      <div className={styles.cardHeadRow} data-stack-hp>
         <div className={styles.cardHead}>
           <h2 id="alamat-pengirim-judul" className={styles.cardTitle}>
             {i.title}

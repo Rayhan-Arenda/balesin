@@ -5207,7 +5207,7 @@ export const t = {
       edit: (name: string) => `Ubah ${name}`,
       editShort: 'Ubah',
       nameLabel: 'Nama tanda tangan',
-      nameHint: 'Hanya terlihat di aplikasi, mis. "Formal" atau "Singkat".',
+      nameHint: 'Hanya terlihat di aplikasi, mis. “Formal” atau “Singkat”.',
       contentLabel: 'Isi tanda tangan',
       variablesHint:
         'Variabel: {{nama_agen}} (nama pengirim), {{alamat_pengirim}}, {{nama_organisasi}}, {{logo}}.',
@@ -5287,11 +5287,15 @@ export const t = {
     noFolders: 'Folder muncul setelah sinkron awal selesai.',
     accountNeedsAttention: 'Perlu perhatian',
     summary: (unread: number, accounts: number) =>
-      `${unread.toLocaleString('id-ID')} belum dibaca · ${accounts.toLocaleString('id-ID')} akun`,
+      `${unread === 0 ? 'Semua sudah dibaca' : `${unread.toLocaleString('id-ID')} belum dibaca`} · ${accounts.toLocaleString('id-ID')} akun`,
     starredSummary: (starred: number, accounts: number) =>
       `${starred.toLocaleString('id-ID')} berbintang · ${accounts.toLocaleString('id-ID')} akun`,
-    folderSummary: (unread: number, total: number) =>
-      `${unread.toLocaleString('id-ID')} belum dibaca · ${total.toLocaleString('id-ID')} email`,
+    /** Angka nol tidak ditulis: folder tanpa email = "kosong", semua terbaca = jumlah email saja. */
+    folderSummary: (unread: number, total: number) => {
+      if (total === 0) return 'kosong';
+      const count = `${total.toLocaleString('id-ID')} email`;
+      return unread === 0 ? count : `${unread.toLocaleString('id-ID')} belum dibaca · ${count}`;
+    },
     footer: {
       syncing: 'Menyinkronkan…',
       synced: (when: string) => `Tersinkron · ${when}`,

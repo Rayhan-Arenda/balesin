@@ -173,13 +173,18 @@ describe('Pengaturan → Akun email → satu akun', () => {
     );
     expect(screen.queryByText(m.authFailedHint)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: d.fixPassword }));
-    expect(await screen.findByRole('dialog', { name: d.editServerTitle })).toBeVisible();
+    const dialog = await screen.findByRole('dialog', { name: d.editServerTitle });
+    expect(dialog).toBeVisible();
+    // Password ditolak → fokus langsung di kolom password, bukan username.
+    expect(within(dialog).getAllByLabelText(w.password)[0]).toHaveFocus();
   });
 
   it('?ubah=server (tautan dari daftar akun) langsung membuka dialog server', async () => {
     await renderApp(`/pengaturan/akun-email/${MAIL_IDS.cs}?ubah=server`, routes());
     const dialog = await screen.findByRole('dialog', { name: d.editServerTitle });
     expect(dialog).toBeVisible();
+    // Akun sehat: fokus di kolom pertama.
+    expect(within(dialog).getAllByLabelText(w.password)[0]).not.toHaveFocus();
     fireEvent.click(within(dialog).getByRole('button', { name: w.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(window.location.search).toBe('');

@@ -157,6 +157,10 @@ describe('sanitizeMailHtmlForDisplay', () => {
     expect(blocked).toContain('data-gambar-diblokir="1"');
     expect(blocked).toContain('src="/api/v1/mail/view/TOKEN/cid/ID1"');
     expect(blocked).not.toContain('cdn.test');
+    // Tempat gambar yang disembunyikan terlihat; piksel pelacak 0/1 px tidak ikut bergaris.
+    expect(blocked).toContain(
+      'img[data-gambar-diblokir]:not([width="0"]):not([width="1"]):not([height="0"]):not([height="1"]){background:',
+    );
     const shown = renderMailViewDocument({
       html,
       text: null,
@@ -164,6 +168,7 @@ describe('sanitizeMailHtmlForDisplay', () => {
       cidUrls: new Map(),
     });
     expect(shown).toContain('src="/api/v1/mail/view/TOKEN/images/0"');
+    expect(shown).not.toContain('data-gambar-diblokir="1"');
     const text = renderMailViewDocument({
       html: null,
       text: '<script>alert(1)</script> & halo',

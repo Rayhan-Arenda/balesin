@@ -1082,8 +1082,8 @@ function outbox() {
     },
     status: 'pending',
     holdReason: null,
-    // Masa batal panjang supaya hitung mundur masih terlihat saat difoto.
-    sendAfter: new Date(now + 30_000).toISOString(),
+    // Sama dengan preferensi di mock (`undoSendSeconds: 10`); foto diambil segera setelah klik.
+    sendAfter: new Date(now + 10_000).toISOString(),
     nextAttemptAt: null,
     attempts: 0,
     subject: 'Penawaran paket Bisnis 50 Mbps',

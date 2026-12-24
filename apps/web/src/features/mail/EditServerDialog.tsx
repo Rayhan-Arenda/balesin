@@ -59,6 +59,7 @@ export function EditServerDialog({
   onSaved: (account: MailAccount) => void;
 }) {
   const initial = valuesOf(account);
+  const [passwordRejected] = useState(account.sync.state === 'auth_failed');
   const requireCode = useRequireCode();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
@@ -77,12 +78,15 @@ export function EditServerDialog({
     if (!dialog) return;
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
-    dialog.querySelector<HTMLElement>('input')?.focus();
+    // Password ditolak server → langsung ke kolom yang perlu diperbaiki; selain itu kolom pertama.
+    const target = passwordRejected ? imapPasswordRef.current : null;
+    (target ?? dialog.querySelector<HTMLElement>('input'))?.focus();
     return () => {
       if (typeof dialog.close === 'function') dialog.close();
       else dialog.removeAttribute('open');
     };
-  }, []);
+    // Hanya saat dibuka: status akun yang berubah di belakang tidak boleh memindahkan fokus.
+  }, [passwordRejected]);
 
   if (!values || !initial) return null;
 

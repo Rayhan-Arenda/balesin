@@ -1387,6 +1387,16 @@
     width: 100%;
   }
 
+  .toastAction,
+  .toastSecondary {
+    min-height: var(--size-touch);
+  }
+
+  .toastClose {
+    width: var(--size-touch);
+    height: var(--size-touch);
+  }
+
   .formatToggle {
     display: none;
   }

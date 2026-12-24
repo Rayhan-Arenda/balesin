@@ -319,6 +319,7 @@ export const mailScreens: Screen[] = [
     before: async (page) => {
       await mailAccounts(page);
       await mailAccess(page);
+      await mailCompose(page);
     },
     waitFor: 'h1',
     prepare: async (page) => {

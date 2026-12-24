@@ -487,6 +487,12 @@ a.accountName:hover {
     padding: var(--space-16);
   }
 
+  /* Tombol berlabel panjang turun ke bawah keterangan supaya teksnya tidak terjepit. */
+  .cardHeadRow[data-stack-hp] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .formRow,
   .facts,
   .serverList,

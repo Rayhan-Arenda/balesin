@@ -453,7 +453,7 @@ button.stepButton:hover .stepName {
 
 .result {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-12);
   padding: var(--space-12) var(--space-16);
 }
@@ -731,10 +731,6 @@ button.stepButton:hover .stepName {
 
   .hostField {
     grid-column: 1 / -1;
-  }
-
-  .results .result {
-    align-items: flex-start;
   }
 
   .foot {
