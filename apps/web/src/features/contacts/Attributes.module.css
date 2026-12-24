@@ -124,8 +124,16 @@ ul.list,
   color: var(--danger-ink);
 }
 
-.add {
-  align-self: flex-start;
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.presets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
 }
 
 .form {
@@ -151,7 +159,7 @@ ul.list,
   }
 
   .add {
-    align-self: stretch;
+    flex: 1 1 100%;
     min-height: var(--size-touch);
   }
 }

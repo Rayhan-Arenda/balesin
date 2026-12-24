@@ -473,6 +473,30 @@ export type Contact = z.infer<typeof contactSchema>;
 export const contactResponseSchema = z.object({ contact: contactSchema });
 export type ContactResponse = z.infer<typeof contactResponseSchema>;
 
+/** Isian kontak yang diisi tim — aturan SAMA untuk membuat (`crm.ts`) dan mengubah kontak. */
+export const contactNameField = (emptyMessage: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, emptyMessage)
+    .max(CONTACT_NAME_MAX, `Nama maksimal ${String(CONTACT_NAME_MAX)} karakter.`)
+    .refine((value) => !hasControlCharacters(value), 'Nama memuat karakter khusus.');
+export const contactEmailField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, 'Alamat email maksimal 254 karakter.')
+  .pipe(z.email({ error: 'Alamat email tidak valid. Contoh: nama@perusahaan.co.id' }));
+export const contactNotesField = z
+  .string()
+  .trim()
+  .min(1, 'Catatan kosong — kirim null untuk menghapusnya.')
+  .max(CONTACT_NOTES_MAX, `Catatan maksimal ${CONTACT_NOTES_MAX.toLocaleString('id-ID')} karakter.`)
+  .refine(
+    (value) => !hasControlCharacters(value.replace(/\r?\n|\t/g, ' ')),
+    'Catatan memuat karakter khusus tak terlihat.',
+  );
+
 /**
  * `PATCH /contacts/:contactId` (`contacts.manage`). Hanya isian yang dikirim yang diubah; `null`
  * mengosongkan (`name: null` → kembali ke nama profil WhatsApp). `attributes` MENGGANTI seluruh
@@ -480,36 +504,11 @@ export type ContactResponse = z.infer<typeof contactResponseSchema>;
  */
 export const updateContactRequestSchema = z
   .object({
-    name: z
-      .string()
-      .trim()
-      .min(1, 'Nama tidak boleh kosong (kirim null untuk memakai nama WhatsApp).')
-      .max(CONTACT_NAME_MAX, `Nama maksimal ${String(CONTACT_NAME_MAX)} karakter.`)
-      .refine((value) => !hasControlCharacters(value), 'Nama memuat karakter khusus.')
+    name: contactNameField('Nama tidak boleh kosong (kirim null untuk memakai nama WhatsApp).')
       .nullable()
       .optional(),
-    email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .max(254, 'Alamat email maksimal 254 karakter.')
-      .pipe(z.email({ error: 'Alamat email tidak valid. Contoh: nama@perusahaan.co.id' }))
-      .nullable()
-      .optional(),
-    notes: z
-      .string()
-      .trim()
-      .min(1, 'Catatan kosong — kirim null untuk menghapusnya.')
-      .max(
-        CONTACT_NOTES_MAX,
-        `Catatan maksimal ${CONTACT_NOTES_MAX.toLocaleString('id-ID')} karakter.`,
-      )
-      .refine(
-        (value) => !hasControlCharacters(value.replace(/\r?\n|\t/g, ' ')),
-        'Catatan memuat karakter khusus tak terlihat.',
-      )
-      .nullable()
-      .optional(),
+    email: contactEmailField.nullable().optional(),
+    notes: contactNotesField.nullable().optional(),
     attributes: contactAttributesSchema.optional(),
   })
   .refine(

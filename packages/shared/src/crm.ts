@@ -1,11 +1,16 @@
 import { z } from 'zod';
 
+import { normalizeBroadcastPhone } from './broadcasts';
 import { hasControlCharacters, isoDateTimeSchema } from './fields';
 import { identityConfirmationSchema } from './identity';
 import {
   CONTACT_ATTRIBUTE_KEY_MAX,
   CONTACT_ATTRIBUTE_VALUE_MAX,
   contactAttributeKeySchema,
+  contactAttributesSchema,
+  contactEmailField,
+  contactNameField,
+  contactNotesField,
   contactSchema,
   inboxCursorSchema,
 } from './inbox';
@@ -347,6 +352,43 @@ export const contactBulkExportRequestSchema = z.object({
   confirmation: identityConfirmationSchema.optional(),
 });
 export type ContactBulkExportRequest = z.input<typeof contactBulkExportRequestSchema>;
+
+// ── Tambah kontak manual ────────────────────────────────────────────────────
+
+/**
+ * `POST /contacts` (`contacts.manage`) — kontak WhatsApp baru dari nomor yang diketik tim. Nomor
+ * dibakukan dengan aturan yang sama dengan impor & broadcast (`0812…` → `+62812…`).
+ */
+export const createContactRequestSchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .max(32, 'Nomor terlalu panjang.')
+    .transform((value, context) => {
+      const result = normalizeBroadcastPhone(value);
+      if (result.ok) return result.phone;
+      context.addIssue({
+        code: 'custom',
+        message:
+          result.issue === 'phone_missing'
+            ? 'Isi nomor WhatsApp kontak ini.'
+            : 'Nomor tidak valid. Contoh: 081234567890 atau +6281234567890.',
+      });
+      return z.NEVER;
+    }),
+  name: contactNameField('Isi nama kontak ini.'),
+  email: contactEmailField.optional(),
+  notes: contactNotesField.optional(),
+  attributes: contactAttributesSchema.optional(),
+});
+export type CreateContactRequest = z.input<typeof createContactRequestSchema>;
+
+/** `created: false` = nomor sudah tersimpan; `contact` = kontak yang ada, TIDAK diubah. */
+export const createContactResponseSchema = z.object({
+  contact: contactSchema,
+  created: z.boolean(),
+});
+export type CreateContactResponse = z.infer<typeof createContactResponseSchema>;
 
 // ── Gabung duplikat ─────────────────────────────────────────────────────────
 

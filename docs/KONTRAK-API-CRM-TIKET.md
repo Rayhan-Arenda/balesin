@@ -48,6 +48,14 @@ Query: `q` (2–100: nama/nama profil/username/potongan nomor, `08…` dicoba `6
 → `{ contacts: Contact[], nextCursor }`. `Contact` kini memuat **`possibleDuplicateOfContactId`**
 (review R4 — tawarkan "Gabung"). Batas 120/menit per pengguna.
 
+### Tambah manual — `POST /api/v1/contacts` (`contacts.manage`)
+
+Body `{ phone, name (1–256, bebas, mis. `600158BUDI@KEDATON`), email?, notes?, attributes? }`.
+`phone` dibakukan seperti impor (`0812…`/`62…`/`+62…` → E.164). → **201** `{ contact, created: true }`;
+nomor sudah tersimpan → **200** `{ contact, created: false }` = kontak yang ada, **tidak diubah**.
+Atribut wajib ditegakkan (400 `attributes.<kunci>`). Riwayat `contact_updated` (nama isian saja) atas
+nama pembuatnya; webhook `contact.created`. Batas laju sama dengan ubah kontak (120/menit).
+
 ### Ekspor massal — `POST /api/v1/contacts/export`
 
 Body `{ filter? (saringan daftar di atas, tanpa kursor), confirmation }` — **wajib konfirmasi

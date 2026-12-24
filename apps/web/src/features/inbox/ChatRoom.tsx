@@ -5,7 +5,7 @@ import {
   type Message,
 } from '@balesin/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowLeft, ChevronRight } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ChevronRight, Pencil } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -35,6 +35,7 @@ import { OutboxRows } from './OutboxRows';
 import { replyWindowOpen, windowExpiry } from './inbox-time';
 import styles from './Chat.module.css';
 import { contactIdentity, summaryIdentity, untrustedNameLabel } from './contact-identity';
+import { ContactEditDialog } from './ContactEditDialog';
 import {
   contactQuery,
   conversationQuery,
@@ -234,6 +235,9 @@ function ChatHeader({
     identity.handle,
     showUntrusted ? untrusted : null,
   ].filter(Boolean);
+  // Ubah nama langsung dari kepala chat. HP: kepala chat membuka layar detail (tombolnya di sana).
+  const canEdit = useCan('contacts.manage') && !onOpenDetail;
+  const [editing, setEditing] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusTitle) titleRef.current?.focus({ preventScroll: true });
@@ -242,7 +246,7 @@ function ChatHeader({
     // Nama = nomor (tanpa handle terpisah): nomor tidak boleh terpotong (lihat Chat.module.css).
     <header className={styles.header} data-number-name={identity.handle === null ? '' : undefined}>
       {onBack ? <IconButton label={t.inbox.chat.back} icon={ArrowLeft} onClick={onBack} /> : null}
-      <div className={styles.identity}>
+      <div className={styles.identity} data-editable={canEdit ? '' : undefined}>
         <ContactAvatar name={identity.name} size="sm" className={styles.headerAvatar} />
         <div className={styles.headerText}>
           <h2 ref={titleRef} tabIndex={-1} className={styles.name} dir="auto">
@@ -250,6 +254,13 @@ function ChatHeader({
           </h2>
           {sub.length > 0 ? <p className={styles.sub}>{sub.join(' · ')}</p> : null}
         </div>
+        {canEdit && contact ? (
+          <IconButton
+            label={t.inbox.panel.editContact}
+            icon={Pencil}
+            onClick={() => setEditing(true)}
+          />
+        ) : null}
         {onOpenDetail ? (
           <Icon icon={ChevronRight} size={16} className={styles.identityChevron} />
         ) : null}
@@ -271,6 +282,14 @@ function ChatHeader({
       />
       {actions}
       {detailToggle}
+      {contact && editing ? (
+        <ContactEditDialog
+          contact={contact}
+          open
+          onClose={() => setEditing(false)}
+          onSaved={() => setEditing(false)}
+        />
+      ) : null}
     </header>
   );
 }

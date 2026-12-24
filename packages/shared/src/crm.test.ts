@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  createContactRequestSchema,
   contactImportMappingSchema,
   contactListQuerySchema,
   createAttributeDefinitionRequestSchema,
@@ -163,5 +164,29 @@ describe('skema CRM & tiket', () => {
       }).success,
     ).toBe(false);
     expect(publicUpdateTicketRequestSchema.safeParse({ columnName: 'Selesai' }).success).toBe(true);
+  });
+});
+
+describe('createContactRequestSchema', () => {
+  const phone = (value: string) =>
+    createContactRequestSchema.safeParse({ phone: value, name: 'Budi' });
+
+  it('membakukan nomor seperti impor (0812… / 62… / spasi) ke E.164', () => {
+    for (const value of ['081200001111', '0812-0000-1111', '+62 812 0000 1111', '6281200001111']) {
+      expect(phone(value).data?.phone, value).toBe('+6281200001111');
+    }
+  });
+
+  it('menolak nomor kosong/ngawur dan nama kosong dengan pesan per isian', () => {
+    expect(phone('').error?.issues[0]).toMatchObject({
+      path: ['phone'],
+      message: 'Isi nomor WhatsApp kontak ini.',
+    });
+    expect(phone('12345').success).toBe(false);
+    const noName = createContactRequestSchema.safeParse({ phone: '081200001111', name: ' ' });
+    expect(noName.error?.issues[0]).toMatchObject({
+      path: ['name'],
+      message: 'Isi nama kontak ini.',
+    });
   });
 });

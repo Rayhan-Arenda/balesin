@@ -8,7 +8,7 @@ import {
   type AttributeType,
 } from '@balesin/shared';
 import { useMutation } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ZodError } from 'zod';
 import { Button } from '../../components/ui/Button';
@@ -24,6 +24,8 @@ import { isApiError } from '../../lib/api/client';
 import { endpoints } from '../../lib/api/endpoints';
 import type { AttributeScope } from '../../lib/api/endpoints-crm';
 import { apiFieldErrors, zodFieldErrors, type FieldErrors } from '../../lib/form';
+import { missingPresets } from './attribute-presets';
+import { AttributePresetDialog } from './AttributePresetDialog';
 import styles from './Attributes.module.css';
 
 const a = t.attributes;
@@ -46,7 +48,10 @@ export function AttributeManager({
 }) {
   const [editing, setEditing] = useState<AttributeDefinition | 'new' | null>(null);
   const [removing, setRemoving] = useState<AttributeDefinition | null>(null);
+  const [presetsOpen, setPresetsOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  // Isian umum hanya untuk kontak (atribut tiket berbeda di setiap board).
+  const presets = scope.kind === 'contact' ? missingPresets(attributes, max) : [];
 
   const move = useMutation({
     // Server menyimpan posisi apa adanya (tanpa menggeser yang lain): urutan baru ditulis ulang
@@ -139,10 +144,18 @@ export function AttributeManager({
         </Notice>
       ) : null}
       {attributes.length < max ? (
-        <Button className={styles.add} onClick={() => setEditing('new')}>
-          <Icon icon={Plus} size={16} />
-          {a.add}
-        </Button>
+        <div className={styles.addRow}>
+          <Button className={styles.add} onClick={() => setEditing('new')}>
+            <Icon icon={Plus} size={16} />
+            {a.add}
+          </Button>
+          {presets.length > 0 ? (
+            <Button className={styles.add} onClick={() => setPresetsOpen(true)}>
+              <Icon icon={ListPlus} size={16} />
+              {a.presetAction}
+            </Button>
+          ) : null}
+        </div>
       ) : (
         <p className={styles.hint}>{a.limit(max)}</p>
       )}
@@ -155,6 +168,13 @@ export function AttributeManager({
             setEditing(null);
             onChanged();
           }}
+        />
+      ) : null}
+      {presetsOpen ? (
+        <AttributePresetDialog
+          presets={presets}
+          onClose={() => setPresetsOpen(false)}
+          onChanged={onChanged}
         />
       ) : null}
       <ConfirmDialog

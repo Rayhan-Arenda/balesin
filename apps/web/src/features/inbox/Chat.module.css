@@ -61,6 +61,15 @@
   min-width: 0;
 }
 
+/* Tombol pensil menempel di samping nama, bukan di ujung kanan kepala chat. */
+.identity[data-editable] {
+  gap: var(--space-8);
+}
+
+.identity[data-editable] .headerText {
+  flex: 0 1 auto;
+}
+
 .name {
   overflow: hidden;
   font-size: var(--text-14);

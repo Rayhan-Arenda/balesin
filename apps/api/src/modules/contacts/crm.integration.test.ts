@@ -23,6 +23,7 @@ import {
   contactImportResultSchema,
   contactListResponseSchema,
   contactResponseSchema,
+  createContactResponseSchema,
   mergeContactResponseSchema,
 } from '@balesin/shared';
 import { and, eq } from 'drizzle-orm';
@@ -40,6 +41,7 @@ import {
   seedConversation,
   send,
   setupWorld,
+  type Agent,
   type Fase5World,
 } from '../../testing/crm-fixtures';
 
@@ -162,6 +164,97 @@ describe('daftar & cari kontak', () => {
     expect(page.contacts[0]?.possibleDuplicateOfContactId).toBe(a.contact.id);
     expect(page.nextCursor).not.toBeNull();
     expect(await ids(`?limit=1&cursor=${page.nextCursor ?? ''}`)).toEqual([a.contact.id]);
+  });
+});
+
+describe('tambah kontak manual', () => {
+  const create = (signed: Agent, body: unknown) =>
+    send(world, signed, 'POST', API_ROUTES.crm.contacts, body);
+
+  it('CS boleh: nomor dibakukan, nama bebas, riwayat tanpa nilai; langsung terlihat di daftar', async () => {
+    const cs = await agent(world, 'cs', 'Citra CS');
+    const response = await create(cs, {
+      phone: '0812-0000-1111',
+      name: ' 600158BUDI@KEDATON ',
+      email: 'Budi@Contoh.id',
+      notes: 'Pagar hijau',
+      attributes: [{ key: 'Area', value: 'G3' }],
+    });
+    expect(response.statusCode, response.body).toBe(201);
+    const { contact, created } = createContactResponseSchema.parse(response.json());
+    expect(created).toBe(true);
+    expect(contact).toMatchObject({
+      channelType: 'whatsapp',
+      phone: '+6281200001111',
+      name: '600158BUDI@KEDATON',
+      email: 'budi@contoh.id',
+      notes: 'Pagar hijau',
+      attributes: [{ key: 'Area', value: 'G3' }],
+    });
+    const events = await harness.db
+      .select()
+      .from(contactEvents)
+      .where(eq(contactEvents.contactId, contact.id));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      kind: 'contact_updated',
+      actorUserId: cs.userId,
+      fields: ['name', 'email', 'notes', 'attributes'],
+    });
+    const list = await send(world, cs, 'GET', `${API_ROUTES.crm.contacts}?q=600158`);
+    expect(contactListResponseSchema.parse(list.json()).contacts.map((item) => item.id)).toEqual([
+      contact.id,
+    ]);
+  });
+
+  it('nomor yang sudah tersimpan: 200, kontak lama tidak ditimpa; serbuan bersamaan = satu kontak', async () => {
+    const { contact: old } = await seedConversation(world, {
+      name: 'Nama Lama',
+      phone: '+6281200002222',
+    });
+    const again = await create(world.owner, { phone: '081200002222', name: 'Nama Baru' });
+    expect(again.statusCode, again.body).toBe(200);
+    expect(createContactResponseSchema.parse(again.json())).toMatchObject({
+      created: false,
+      contact: { id: old.id, name: 'Nama Lama' },
+    });
+
+    const burst = await Promise.all(
+      ['A', 'B', 'C'].map((name) => create(world.owner, { phone: '+6281200003333', name })),
+    );
+    expect(burst.map((item) => item.statusCode).sort()).toEqual([200, 200, 201]);
+    const rows = await harness.db
+      .select({ id: contacts.id })
+      .from(contacts)
+      .where(eq(contacts.phone, '+6281200003333'));
+    expect(rows).toHaveLength(1);
+  });
+
+  it('ditolak: Teknisi 403, nomor/nama tidak sah 400, atribut wajib 400 — tidak ada yang tersimpan', async () => {
+    const teknisi = await agent(world, 'teknisi', 'Arya Teknisi');
+    expect((await create(teknisi, { phone: '081200004444', name: 'Budi' })).statusCode).toBe(403);
+    for (const body of [
+      { phone: '12345', name: 'Budi' },
+      { phone: '', name: 'Budi' },
+      { phone: '081200004444', name: '  ' },
+      { phone: '081200004444' },
+      { phone: '081200004444', name: 'Baris\nbaru' },
+    ]) {
+      expect((await create(world.owner, body)).statusCode, JSON.stringify(body)).toBe(400);
+    }
+    const definition = await ownerSend('POST', API_ROUTES.crm.attributes, {
+      key: 'Paket',
+      label: 'Paket',
+      type: 'text',
+      required: true,
+    });
+    expect(definition.statusCode, definition.body).toBe(201);
+    const missing = await create(world.owner, { phone: '081200004444', name: 'Budi' });
+    expect(missing.statusCode, missing.body).toBe(400);
+    expect(
+      missing.json<{ error: { details: { field: string }[] } }>().error.details[0]?.field,
+    ).toBe('attributes.Paket');
+    expect(await harness.db.select({ id: contacts.id }).from(contacts)).toHaveLength(0);
   });
 });
 

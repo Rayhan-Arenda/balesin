@@ -38,6 +38,23 @@
   gap: var(--space-8);
 }
 
+/* HP: "Tambah kontak" selebar layar di atas saringan. */
+.createRow {
+  display: grid;
+}
+
+.createRow > * {
+  min-height: var(--size-touch);
+}
+
+/* Dialog "Tambah kontak". */
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  margin-top: var(--space-16);
+}
+
 /* ---------- Saringan ---------- */
 
 .filters {

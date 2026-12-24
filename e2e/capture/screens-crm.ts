@@ -627,6 +627,42 @@ export const crmScreens: Screen[] = [
     prepare: settle,
   },
   {
+    name: 'kontak-tambah',
+    path: '/kontak',
+    before: (page) => crmMocks(page),
+    waitFor: 'text=Ni Kadek Ayu Lestari',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Tambah kontak' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Tambah kontak' });
+      await dialog.getByLabel('Nomor WhatsApp').fill('0812-3000-7919');
+      await dialog.getByLabel('Nama kontak').fill('600158 BUDI@KEDATON');
+      await settle(page);
+    },
+  },
+  {
+    name: 'kontak-tambah-sudah-ada',
+    path: '/kontak',
+    before: async (page) => {
+      await crmMocks(page);
+      await page.route(api('/contacts'), (route) =>
+        route.request().method() === 'POST'
+          ? json(route, { contact: CONTACTS[1], created: false })
+          : route.fallback(),
+      );
+      await page.route(api('/contact-attributes'), (route) => json(route, { attributes: [] }));
+    },
+    waitFor: 'text=Ni Kadek Ayu Lestari',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Tambah kontak' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Tambah kontak' });
+      await dialog.getByLabel('Nomor WhatsApp').fill('081230015838');
+      await dialog.getByLabel('Nama kontak').fill('Kadek Ayu');
+      await dialog.getByRole('button', { name: 'Simpan kontak' }).click();
+      await dialog.getByRole('link', { name: 'Buka kontaknya' }).scrollIntoViewIfNeeded();
+      await settle(page);
+    },
+  },
+  {
     name: 'kontak-kosong',
     path: '/kontak',
     before: (page) => crmMocks(page, []),
@@ -712,6 +748,17 @@ export const crmScreens: Screen[] = [
     before: (page) => crmMocks(page),
     waitFor: 'text=Paket langganan',
     prepare: settle,
+  },
+  {
+    name: 'atribut-kontak-umum',
+    path: '/pengaturan/atribut-kontak',
+    before: (page) => crmMocks(page),
+    waitFor: 'text=Paket langganan',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Tambah isian umum' }).click();
+      await page.getByRole('dialog', { name: 'Tambah isian umum' }).waitFor();
+      await settle(page);
+    },
   },
   {
     name: 'atribut-kontak-tambah',

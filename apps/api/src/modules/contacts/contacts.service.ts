@@ -32,6 +32,7 @@ import {
   type IdentityConfirmation,
   type PublicCreateContactRequest,
   type UpdateContactRequest,
+  type createContactRequestSchema,
   validateAttributeValues,
 } from '@balesin/shared';
 import { and, asc, desc, eq, isNotNull, ne, sql } from 'drizzle-orm';
@@ -77,6 +78,14 @@ export interface ContactsService {
   createFromApi(
     organizationId: string,
     input: PublicCreateContactRequest,
+  ): Promise<{ id: string; created: boolean }>;
+  /**
+   * Tambah kontak manual dari aplikasi (`contacts.manage`). Nomor yang sudah tersimpan → kontak itu
+   * apa adanya (`created: false`); isian yang dikirim TIDAK menimpanya.
+   */
+  create(
+    auth: AuthContext,
+    input: z.output<typeof createContactRequestSchema>,
   ): Promise<{ id: string; created: boolean }>;
   /** Pasang/lepas tag berdasarkan NAMA (pasang membuat tag yang belum ada). */
   tagsByNameFromApi(
@@ -335,7 +344,94 @@ export function createContactsService(deps: {
     if (changed) await publishContactDetail(db, publisher, organizationId, [contactId], 'tags');
   }
 
+  /**
+   * Kontak WhatsApp dari nomor E.164 (API publik & tambah manual). `actorUserId` terisi = pengguna
+   * aplikasi: atribut wajib ditegakkan dan pembuatannya masuk riwayat kontak.
+   */
+  async function insertByPhone(
+    tx: DbExecutor,
+    organizationId: string,
+    input: {
+      phone: string;
+      name?: string | undefined;
+      email?: string | undefined;
+      notes?: string | undefined;
+      attributes?: { key: string; value: string }[] | undefined;
+    },
+    actorUserId: string | null,
+  ): Promise<{ id: string; created: boolean }> {
+    // Kunci identitas yang SAMA dengan worker pesan masuk (tidak ada kontak kembar bersamaan).
+    await lockAdvisoryKeys(
+      tx,
+      contactIdentityLockKeys(organizationId, 'whatsapp', { bsuid: null, phone: input.phone }),
+    );
+    const [existing] = await tx
+      .select({ id: contacts.id })
+      .from(contacts)
+      .where(
+        and(
+          eq(contacts.organizationId, organizationId),
+          eq(contacts.channelType, 'whatsapp'),
+          eq(contacts.phone, input.phone),
+        ),
+      );
+    if (existing) return { id: existing.id, created: false };
+    let attributes = input.attributes ?? [];
+    // Dari aplikasi: selalu diperiksa, supaya atribut wajib yang tidak dikirim tetap ketahuan.
+    if (attributes.length > 0 || actorUserId !== null) {
+      const checked = validateAttributeValues(
+        await attributeRules(tx, organizationId, { entity: 'contact' }),
+        attributes,
+        { enforceRequired: actorUserId !== null },
+      );
+      if (!checked.ok) throw attributeValidationError(checked.issues);
+      attributes = checked.values;
+    }
+    const [row] = await tx
+      .insert(contacts)
+      .values({
+        organizationId,
+        channelType: 'whatsapp',
+        phone: input.phone,
+        name: input.name ?? null,
+        email: input.email ?? null,
+        notes: input.notes ?? null,
+        attributes,
+      })
+      .returning({ id: contacts.id });
+    if (!row) throw new Error('Kontak tidak tersimpan');
+    if (actorUserId !== null) {
+      const fields: ContactEditableField[] = [];
+      if (input.name) fields.push('name');
+      if (input.email) fields.push('email');
+      if (input.notes) fields.push('notes');
+      if (attributes.length > 0) fields.push('attributes');
+      if (fields.length > 0) {
+        await tx.insert(contactEvents).values({
+          organizationId,
+          contactId: row.id,
+          kind: 'contact_updated',
+          actorUserId,
+          fields,
+        });
+      }
+    }
+    await recordOutgoingEvent(tx, {
+      organizationId,
+      type: 'contact.created',
+      contactId: row.id,
+      ...(actorUserId === null ? {} : { actorUserId }),
+    });
+    return { id: row.id, created: true };
+  }
+
   return {
+    create: (auth, input) =>
+      db.transaction(async (tx) => {
+        await assertActorStillAuthorized(tx, auth, 'contacts.manage');
+        return insertByPhone(tx, auth.organizationId, input, auth.user.id);
+      }),
+
     async update(auth, contactId, input) {
       await applyUpdate(auth.organizationId, auth.user.id, contactId, input, async (tx) => {
         await assertActorStillAuthorized(tx, auth, 'contacts.manage');
@@ -347,54 +443,8 @@ export function createContactsService(deps: {
 
     tagsByNameFromApi: tagsByName,
 
-    async createFromApi(organizationId, input) {
-      return db.transaction(async (tx) => {
-        // Kunci identitas yang SAMA dengan worker pesan masuk (tidak ada kontak kembar bersamaan).
-        await lockAdvisoryKeys(
-          tx,
-          contactIdentityLockKeys(organizationId, 'whatsapp', { bsuid: null, phone: input.phone }),
-        );
-        const [existing] = await tx
-          .select({ id: contacts.id })
-          .from(contacts)
-          .where(
-            and(
-              eq(contacts.organizationId, organizationId),
-              eq(contacts.channelType, 'whatsapp'),
-              eq(contacts.phone, input.phone),
-            ),
-          );
-        if (existing) return { id: existing.id, created: false };
-        let attributes = input.attributes ?? [];
-        if (attributes.length > 0) {
-          const checked = validateAttributeValues(
-            await attributeRules(tx, organizationId, { entity: 'contact' }),
-            attributes,
-            { enforceRequired: false },
-          );
-          if (!checked.ok) throw attributeValidationError(checked.issues);
-          attributes = checked.values;
-        }
-        const [row] = await tx
-          .insert(contacts)
-          .values({
-            organizationId,
-            channelType: 'whatsapp',
-            phone: input.phone,
-            name: input.name ?? null,
-            email: input.email ?? null,
-            attributes,
-          })
-          .returning({ id: contacts.id });
-        if (!row) throw new Error('Kontak tidak tersimpan');
-        await recordOutgoingEvent(tx, {
-          organizationId,
-          type: 'contact.created',
-          contactId: row.id,
-        });
-        return { id: row.id, created: true };
-      });
-    },
+    createFromApi: (organizationId, input) =>
+      db.transaction((tx) => insertByPhone(tx, organizationId, input, null)),
 
     async remove(auth, contactId, confirmation, context) {
       if (!deps.twoFactor) throw new Error('Hapus kontak butuh layanan 2FA');

@@ -60,6 +60,7 @@ Orkestrator mengerjakan dari atas ke bawah. Tandai `[x]` saat Definition of Done
 
 ## Fase 5 — CRM, tiket, laporan
 - [x] Kontak: atribut kustom, impor/ekspor, gabung duplikat
+- [x] Tambah kontak manual, ubah nama dari kepala chat, isian umum atribut (ditambahkan 25 Des)
 - [x] Tiket/tugas untuk teknisi + akses terbatas peran Teknisi; multi-board, Kanban/Daftar, atribut kustom, API tiket untuk bot
 - [x] Departemen + akses "departemen sendiri"
 - [x] CSAT otomatis setelah percakapan selesai

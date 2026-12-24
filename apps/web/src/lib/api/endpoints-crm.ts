@@ -7,6 +7,7 @@ import {
   contactImportResultSchema,
   contactListResponseSchema,
   conversationActionResponseSchema,
+  createContactResponseSchema,
   csatSettingsResponseSchema,
   departmentAccessResponseSchema,
   departmentListResponseSchema,
@@ -27,6 +28,7 @@ import {
   type ContactFilter,
   type ContactImportMapping,
   type CreateAttributeDefinitionRequest,
+  type CreateContactRequest,
   type CreateDepartmentRequest,
   type CreateTicketBoardRequest,
   type CreateTicketColumnRequest,
@@ -103,6 +105,13 @@ export function createCrmEndpoints(client: ApiClient) {
         client.request(`${API_ROUTES.crm.contacts}${queryString({ ...params })}`, {
           schema: contactListResponseSchema,
           signal,
+        }),
+      /** Tambah kontak manual (`contacts.manage`); `created: false` = nomor sudah tersimpan. */
+      createContact: (body: CreateContactRequest) =>
+        client.request(API_ROUTES.crm.contacts, {
+          method: 'POST',
+          body,
+          schema: createContactResponseSchema,
         }),
       /** CSV kontak (POST + konfirmasi identitas) → Blob. */
       exportContacts: (filter: ContactFilter, confirmation: IdentityConfirmation) =>

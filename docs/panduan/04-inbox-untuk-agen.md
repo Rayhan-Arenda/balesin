@@ -173,7 +173,8 @@ Panel punya tab **Info**, **Catatan**, **Berkas**, dan **Log**.
 - **Tag**: tekan **Tambah tag**, cari atau buat tag baru (pilih warnanya). Tag melekat pada
   kontak dan bisa dipakai untuk saringan, laporan, dan broadcast.
 - **Ubah kontak**: nama di tim, email, catatan kontak, dan atribut. Kosongkan nama untuk
-  memakai nama profil WhatsApp pelanggan.
+  memakai nama profil WhatsApp pelanggan. Di komputer, tombol pensil di samping nama pada kepala
+  chat membuka isian yang sama.
 - **Tiket**: tiket yang terkait chat ini, dan tombol **Buat tiket**.
 - **Data pribadi** (Owner dan Admin): **Ekspor data kontak** (berkas JSON untuk permintaan
   akses data pelanggan sesuai UU PDP) dan **Hapus kontak** (menghapus permanen semua chat,

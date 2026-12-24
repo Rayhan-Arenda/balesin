@@ -250,6 +250,118 @@ describe('daftar kontak', () => {
   });
 });
 
+describe('tambah kontak manual', () => {
+  const open = async () => {
+    fireEvent.click((await screen.findAllByRole('button', { name: c.createAction }))[0]!);
+    return within(await screen.findByRole('dialog', { name: c.createTitle }));
+  };
+  const session = async (role: 'cs' | 'teknisi') =>
+    (await import('../../test/fake-api')).fakeSession(role);
+
+  it('CS: isi nomor + nama bebas → POST dengan nomor baku → pemberitahuan', async () => {
+    let sent: unknown = null;
+    const saved = fakeContact({ name: '600158BUDI@KEDATON', displayName: '600158BUDI@KEDATON' });
+    await renderApp('/kontak', {
+      ...routes({
+        [`POST ${R.contacts}`]: (request) => {
+          sent = request.body;
+          return json({ contact: saved, created: true }, { status: 201 });
+        },
+      }),
+      session: await session('cs'),
+    });
+    await screen.findByRole('list', { name: c.listLabel });
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: c.createSave }));
+    expect(await dialog.findByText('Isi nomor WhatsApp kontak ini.')).toBeVisible();
+    expect(dialog.getByText('Isi nama kontak ini.')).toBeVisible();
+    expect(sent).toBeNull();
+
+    fireEvent.change(dialog.getByLabelText(c.createPhone), { target: { value: '0812 0000 1111' } });
+    fireEvent.change(dialog.getByLabelText(c.createName), {
+      target: { value: '600158BUDI@KEDATON' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: c.createSave }));
+    expect(await screen.findByText(c.createDone('600158BUDI@KEDATON'))).toBeVisible();
+    expect(sent).toEqual({ phone: '+6281200001111', name: '600158BUDI@KEDATON', attributes: [] });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('nomor sudah ada: dialog tetap terbuka dan menunjuk kontak yang tersimpan', async () => {
+    await renderApp(
+      '/kontak',
+      routes({ [`POST ${R.contacts}`]: () => json({ contact: OLD, created: false }) }),
+    );
+    await screen.findByRole('list', { name: c.listLabel });
+    const dialog = await open();
+    fireEvent.change(dialog.getByLabelText(c.createPhone), { target: { value: '081200001111' } });
+    fireEvent.change(dialog.getByLabelText(c.createName), { target: { value: 'Budi' } });
+    fireEvent.click(dialog.getByRole('button', { name: c.createSave }));
+    expect(await dialog.findByRole('link', { name: c.createOpenExisting })).toHaveAttribute(
+      'href',
+      `/kontak/${OLD.id}`,
+    );
+    expect(dialog.getByRole('alert')).toHaveTextContent(c.createExists('Budi (lama)'));
+  });
+
+  it('Teknisi hanya melihat: tanpa tombol tambah', async () => {
+    await renderApp('/kontak', { ...routes(), session: await session('teknisi') });
+    await screen.findByRole('list', { name: c.listLabel });
+    expect(screen.queryByRole('button', { name: c.createAction })).toBeNull();
+  });
+});
+
+describe('isian umum (Pengaturan → Atribut kontak)', () => {
+  const a = t.attributes;
+
+  it('menambah yang dipilih saja; yang sudah ada tidak ditawarkan', async () => {
+    const created: unknown[] = [];
+    await renderApp(
+      '/pengaturan/atribut-kontak',
+      routes({
+        [`GET ${R.attributes}`]: () =>
+          json({
+            attributes: [fakeAttribute({ key: 'kota', label: 'Kota', type: 'text', options: [] })],
+          }),
+        [`POST ${R.attributes}`]: (request) => {
+          created.push(request.body);
+          return json({ attribute: fakeAttribute() }, { status: 201 });
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: a.presetAction }));
+    const dialog = within(await screen.findByRole('dialog', { name: a.presetTitle }));
+    expect(dialog.getAllByRole('checkbox')).toHaveLength(5);
+    expect(dialog.queryByLabelText(a.presetLabels.city)).toBeNull();
+    for (const label of [
+      a.presetLabels.firstName,
+      a.presetLabels.lastName,
+      a.presetLabels.province,
+    ]) {
+      fireEvent.click(dialog.getByLabelText(label));
+    }
+    fireEvent.click(dialog.getByRole('button', { name: a.presetSave(2) }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(created).toEqual([
+      { key: 'Tanggal lahir', label: 'Tanggal lahir', type: 'date', required: false, options: [] },
+      { key: 'Kode pos', label: 'Kode pos', type: 'text', required: false, options: [] },
+    ]);
+  });
+
+  it('gagal di tengah: pesan server tampil dan dialog tetap terbuka', async () => {
+    await renderApp(
+      '/pengaturan/atribut-kontak',
+      routes({
+        [`POST ${R.attributes}`]: () => apiError(409, 'CONFLICT', 'Kunci atribut sudah ada.'),
+      }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: a.presetAction }));
+    const dialog = within(await screen.findByRole('dialog', { name: a.presetTitle }));
+    fireEvent.click(dialog.getByRole('button', { name: a.presetSave(6) }));
+    expect(await dialog.findByText('Kunci atribut sudah ada.')).toBeVisible();
+  });
+});
+
 describe('detail kontak', () => {
   it('mungkin duplikat → gabung ke kontak lama (konfirmasi identitas)', async () => {
     let merged: { path: string; body: unknown } | null = null;

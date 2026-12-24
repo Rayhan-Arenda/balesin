@@ -266,7 +266,7 @@ export const API_ROUTES = {
    * kelola `settings.workspace.manage`.
    */
   crm: {
-    /** GET — daftar & cari kontak (kursor). */
+    /** GET — daftar & cari kontak (kursor); POST — tambah kontak manual (`contacts.manage`, CSRF). */
     contacts: `${API_PREFIX}/contacts`,
     /** POST — ekspor CSV massal (+ konfirmasi identitas). */
     exportContacts: `${API_PREFIX}/contacts/export`,

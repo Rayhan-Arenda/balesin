@@ -247,6 +247,7 @@ const ROUTES: Readonly<Record<string, Expectation>> = {
   'DELETE /api/v1/contacts/:contactId/tags/:tagId': 'contacts.manage',
   // CRM Fase 5: daftar (bercakupan), impor/ekspor massal, gabung, definisi atribut
   'GET /api/v1/contacts': 'contacts.view',
+  'POST /api/v1/contacts': 'contacts.manage',
   'POST /api/v1/contacts/export': 'contacts.export',
   'POST /api/v1/contacts/import': 'contacts.export',
   'POST /api/v1/contacts/:contactId/merge': 'contacts.delete',

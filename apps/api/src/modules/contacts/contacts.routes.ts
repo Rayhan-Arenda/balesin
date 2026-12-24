@@ -7,6 +7,8 @@ import {
   contactResponseSchema,
   contactExportSchema,
   contactTagParamsSchema,
+  createContactRequestSchema,
+  createContactResponseSchema,
   deleteContactRequestSchema,
   deleteContactResponseSchema,
   errorEnvelopeSchema,
@@ -84,6 +86,25 @@ export const contactsRoutes: FastifyPluginCallbackZod<ContactsRoutesOptions> = (
     const tagsByContact = await contactTagsOf(db, grant.organizationId, [row.id]);
     return { contact: toContact(row, tagsByContact.get(row.id) ?? []) };
   }
+
+  // Tambah kontak manual (halaman Kontak): 201 baru; 200 = nomor sudah tersimpan (tidak diubah).
+  app.post(
+    API_ROUTES.crm.contacts,
+    {
+      config: { access: MANAGE },
+      schema: {
+        body: createContactRequestSchema,
+        response: { 200: createContactResponseSchema, 201: createContactResponseSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      const auth = requireAuth(request);
+      await enforceRateLimit(limiter, PANEL_WRITE_RULE, auth.user.id, limitMessage);
+      const { id, created } = await contacts.create(auth, request.body);
+      void reply.code(created ? 201 : 200);
+      return { ...(await respond(request, id)), created };
+    },
+  );
 
   app.patch(
     routes.contact,

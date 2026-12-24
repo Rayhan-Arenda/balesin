@@ -86,6 +86,26 @@ test('kontak: atribut → impor CSV → detail & ubah → ekspor', async () => {
   await expect(edit).toBeHidden();
   await expect(attributes.getByText('Bronze', { exact: true })).toBeVisible();
 
+  // Tambah kontak manual: nama bebas; nomor yang sama tidak ditimpa, kontaknya ditunjukkan.
+  const manual = `600158 MANUAL@${suffix}`;
+  const manualPhone = `0813${String(randomInt(10_000_000, 99_999_999))}`;
+  await page.goto('/kontak');
+  for (const attempt of ['baru', 'kembar'] as const) {
+    await page.getByRole('button', { name: 'Tambah kontak' }).click();
+    const add = page.getByRole('dialog', { name: 'Tambah kontak' });
+    await add.getByLabel('Nomor WhatsApp').fill(manualPhone);
+    await add.getByLabel('Nama kontak').fill(attempt === 'baru' ? manual : 'Nama lain');
+    await add.getByLabel(label).selectOption('Gold');
+    await add.getByRole('button', { name: 'Simpan kontak' }).click();
+    if (attempt === 'baru') {
+      await expect(add).toBeHidden();
+      await expect(page.getByText(`Kontak “${manual}” ditambahkan.`)).toBeVisible();
+    } else {
+      await add.getByRole('link', { name: 'Buka kontaknya' }).click();
+      await expect(page.getByRole('heading', { name: manual, level: 2 })).toBeVisible();
+    }
+  }
+
   // Ekspor dengan saringan aktif (konfirmasi identitas) → berkas CSV.
   await page.goto(`/kontak?cari=${encodeURIComponent(name)}`);
   await expect(page.getByRole('link', { name: `Buka kontak ${name}` })).toBeVisible();

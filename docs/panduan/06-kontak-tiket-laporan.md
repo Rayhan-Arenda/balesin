@@ -4,6 +4,15 @@
 
 Kontak tersimpan otomatis begitu pelanggan mengirim chat. Buka menu **Kontak**.
 
+**Tambah kontak sendiri** (semua peran kecuali Teknisi)
+
+1. **Kontak → Tambah kontak**, isi **Nomor WhatsApp** dan **Nama kontak**. Namanya bebas, mis.
+   `600158 BUDI@KEDATON`, dan hanya terlihat oleh tim.
+2. Isi email, catatan, dan atribut bila perlu, lalu tekan **Simpan kontak**.
+
+Nomor yang sudah tersimpan tidak ditimpa: tekan **Buka kontaknya** untuk melihat atau mengubah
+kontak yang ada.
+
 - **Cari nama, nomor, atau username**, lalu saring menurut **Tag** atau **Atribut** (nilai
   persis, mis. "Gold").
 - Centang **Mungkin duplikat** untuk melihat kontak yang nomornya pernah tercatat di kontak
@@ -43,7 +52,7 @@ cocok yang diunduh. Berkas berisi data pribadi pelanggan; simpan dengan aman.
 ## 6.2 Atribut kontak
 
 Owner dan Admin bisa membuat isian tambahan yang rapi untuk setiap kontak di **Pengaturan →
-Atribut kontak → Tambah atribut**:
+Atribut kontak → Buat atribut**:
 
 - **Kunci**: nama teknis untuk API dan impor (tidak bisa diubah setelah dibuat), mis.
   `id_pelanggan`.
@@ -52,6 +61,9 @@ Atribut kontak → Tambah atribut**:
   pilihan per baris (maks. 50).
 - **Wajib diisi**: ditegakkan saat tim menyimpan dari aplikasi. Bot dan impor tetap boleh
   mengosongkannya.
+
+**Tambah isian umum** membuat beberapa atribut sekaligus: nama depan, nama belakang, tanggal lahir,
+kota, provinsi, dan kode pos. Hilangkan centang pada data yang tidak dipakai.
 
 Atribut tanpa definisi (mis. dari bot atau impor) tetap tersimpan sebagai **Atribut bebas**.
 

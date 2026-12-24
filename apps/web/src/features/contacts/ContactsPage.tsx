@@ -1,7 +1,7 @@
 import type { Contact } from '@balesin/shared';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, getRouteApi, useRouter } from '@tanstack/react-router';
-import { ChevronRight, Upload } from 'lucide-react';
+import { ChevronRight, Plus, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ContactsIllustration,
@@ -19,12 +19,14 @@ import { Skeleton, SkeletonRegion } from '../../components/ui/Skeleton';
 import { t } from '../../i18n/id';
 import { isApiError } from '../../lib/api/client';
 import { formatDate } from '../../lib/format';
+import { media, useMediaQuery } from '../../lib/media';
 import { useCan } from '../auth/session';
-import { summaryIdentity } from '../inbox/contact-identity';
+import { contactIdentity, summaryIdentity } from '../inbox/contact-identity';
 import { tagsQuery } from '../inbox/inbox-queries';
 import { ContactAvatar } from '../inbox/InboxBits';
 import { TagChip } from '../inbox/TagPicker';
 import { contactAttributesQuery, contactListQuery, takeContactFlash } from './contact-queries';
+import { ContactCreateDialog } from './ContactCreateDialog';
 import { contactFilterFrom, hasContactFilter, type ContactSearch } from './contact-search';
 import { ExportContactsButton, type ExportResult } from './ExportContactsButton';
 import styles from './Contacts.module.css';
@@ -34,17 +36,21 @@ const routeApi = getRouteApi('/_app/kontak');
 
 /**
  * Kontak (`contacts.view`, bercakupan): daftar terbaru dulu + cari, saringan tag/atribut/"mungkin
- * duplikat", paginasi kursor. Impor & ekspor massal = `contacts.export`. Saringan disimpan di URL.
+ * duplikat", paginasi kursor. Tambah manual = `contacts.manage`; impor & ekspor massal =
+ * `contacts.export`. Saringan disimpan di URL.
  */
 export function ContactsPage() {
   const search = routeApi.useSearch();
   const navigate = routeApi.useNavigate();
   const canBulk = useCan('contacts.export');
+  const canCreate = useCan('contacts.manage');
+  const isHp = useMediaQuery(media.hp);
   const filter = contactFilterFrom(search);
   const filtered = hasContactFilter(filter);
   const list = useInfiniteQuery(contactListQuery(filter));
   const items = list.data?.pages.flatMap((page) => page.contacts) ?? [];
-  const [flash] = useState(() => takeContactFlash());
+  const [flash, setFlash] = useState(() => takeContactFlash());
+  const [creating, setCreating] = useState(false);
   const [exported, setExported] = useState<ExportResult | null>(null);
 
   const router = useRouter();
@@ -56,17 +62,35 @@ export function ContactsPage() {
     void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
   };
 
-  const actions = canBulk ? (
-    <div className={styles.pageActions}>
-      <Button asChild>
-        <Link to="/kontak/impor">
-          <Icon icon={Upload} size={16} />
-          {c.importAction}
-        </Link>
-      </Button>
-      <ExportContactsButton filter={filter} disabled={items.length === 0} onResult={setExported} />
-    </div>
-  ) : undefined;
+  const createButton = (variant: 'primary' | 'secondary') => (
+    <Button variant={variant} onClick={() => setCreating(true)}>
+      <Icon icon={Plus} size={16} />
+      {c.createAction}
+    </Button>
+  );
+  // HP: kepala halaman hanya muat Impor & Ekspor; "Tambah kontak" pindah ke atas saringan.
+  const createInBody = canCreate && canBulk && isHp;
+  const actions =
+    canBulk || canCreate ? (
+      <div className={styles.pageActions}>
+        {canBulk ? (
+          <>
+            <Button asChild>
+              <Link to="/kontak/impor">
+                <Icon icon={Upload} size={16} />
+                {c.importAction}
+              </Link>
+            </Button>
+            <ExportContactsButton
+              filter={filter}
+              disabled={items.length === 0}
+              onResult={setExported}
+            />
+          </>
+        ) : null}
+        {canCreate && !createInBody ? createButton('primary') : null}
+      </div>
+    ) : undefined;
 
   const firstEmpty = !list.isPending && !list.isError && items.length === 0 && !filtered;
 
@@ -94,7 +118,7 @@ export function ContactsPage() {
             column
             illustration={<ContactsIllustration />}
             title={c.emptyTitle}
-            body={canBulk ? c.emptyBody : c.emptyBodyNoImport}
+            body={canBulk ? c.emptyBody : canCreate ? c.emptyBodyCreate : c.emptyBodyNoImport}
             actions={
               <>
                 {canBulk ? (
@@ -105,6 +129,7 @@ export function ContactsPage() {
                     </Link>
                   </Button>
                 ) : null}
+                {canCreate ? createButton(canBulk ? 'secondary' : 'primary') : null}
                 <Button asChild>
                   <Link to="/inbox">{c.openInbox}</Link>
                 </Button>
@@ -114,6 +139,9 @@ export function ContactsPage() {
         ) : (
           <>
             <p className={styles.intro}>{c.intro}</p>
+            {createInBody ? (
+              <div className={styles.createRow}>{createButton('primary')}</div>
+            ) : null}
             <ContactFilters search={search} onChange={update} />
             {list.isPending ? (
               <ListSkeleton />
@@ -166,6 +194,15 @@ export function ContactsPage() {
           </>
         )}
       </div>
+      {creating ? (
+        <ContactCreateDialog
+          onClose={() => setCreating(false)}
+          onCreated={(contact) => {
+            setCreating(false);
+            setFlash(c.createDone(contactIdentity(contact).name));
+          }}
+        />
+      ) : null}
     </Page>
   );
 }

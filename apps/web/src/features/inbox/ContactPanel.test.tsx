@@ -175,6 +175,21 @@ describe('panel detail — Info', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('pensil di kepala chat membuka dialog yang sama; nomor tampil sebagai keterangan', async () => {
+    await openPanel();
+    const chat = within(screen.getByRole('region', { name: t.inbox.chat.label }));
+    fireEvent.click(await chat.findByRole('button', { name: p.editContact }));
+    const dialog = within(await screen.findByRole('dialog', { name: p.contactEditTitle }));
+    expect(dialog.getByText('+62 812-3456-7890 · WhatsApp')).toBeVisible();
+    expect(dialog.getByLabelText(t.inbox.detail.teamName)).toBeVisible();
+  });
+
+  it('Teknisi tidak punya pensil di kepala chat', async () => {
+    await openPanel({ session: fakeSession('teknisi', 'Rina Kartika') });
+    const chat = within(screen.getByRole('region', { name: t.inbox.chat.label }));
+    expect(chat.queryByRole('button', { name: p.editContact })).toBeNull();
+  });
+
   it('ekspor data kontak mengunduh JSON', async () => {
     const createObjectURL = vi.fn(() => 'blob:ekspor');
     Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });

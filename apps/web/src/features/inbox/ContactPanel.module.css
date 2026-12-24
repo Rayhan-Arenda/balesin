@@ -228,11 +228,16 @@
 .attributes {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--space-12);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+/* Isian selebar dialog; hanya tombol "Tambah atribut" yang selebar isinya. */
+.attributes > button {
+  align-self: flex-start;
 }
 
 .legend {
