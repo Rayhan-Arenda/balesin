@@ -22,6 +22,7 @@ import {
   type SecretBox,
 } from '@balesin/core';
 import {
+  aiAgents,
   apiKeys,
   channelAccessOf,
   channels,
@@ -257,6 +258,21 @@ async function prepare(
     ) {
       return { failure: 'sender_not_allowed' };
     }
+  } else if (message.aiAgentId) {
+    // Balasan agent Claude: agent-nya masih aktif (dimatikan/dihapus saat antre = tidak terkirim).
+    const [agent] = await tx
+      .select({ id: aiAgents.id })
+      .from(aiAgents)
+      .where(
+        and(
+          eq(aiAgents.organizationId, org),
+          eq(aiAgents.id, message.aiAgentId),
+          eq(aiAgents.enabled, true),
+          isNull(aiAgents.deletedAt),
+        ),
+      )
+      .limit(1);
+    if (!agent) return { failure: 'sender_not_allowed' };
   }
 
   // Jendela 24 jam (jam server). Template Meta yang disetujui boleh di luar jendela (Fase 4).

@@ -162,6 +162,7 @@ import {
 import { z } from 'zod';
 import { api, type ApiClient } from './client';
 import { createChannelEndpoints } from './endpoints-channels';
+import { createAiEndpoints } from './endpoints-ai';
 import { createCrmEndpoints } from './endpoints-crm';
 import { createEmailEndpoints } from './endpoints-email';
 import { createMailEndpoints } from './endpoints-mail';
@@ -1095,6 +1096,7 @@ export function createEndpoints(client: ApiClient) {
         }),
     },
     /** Alarm Telegram (`integrations.manage`); token tidak pernah dikirim balik. */
+    aiAgents: createAiEndpoints(client),
     alarms: {
       telegram: (signal?: AbortSignal) =>
         client.request(API_ROUTES.alarms.telegram, {

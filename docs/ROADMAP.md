@@ -83,7 +83,9 @@ Orkestrator mengerjakan dari atas ke bawah. Tandai `[x]` saat Definition of Done
 ## Fase 8 — NANTI
 - [ ] Meta Tech Provider → Embedded Signup + Coexistence QR
 - [ ] Aplikasi Expo (Play Store / App Store)
-- [ ] Builder alur visual, AI agent bawaan, Calling API, lisensi
+- [ ] Builder alur visual, Calling API, lisensi
+- [x] AI Agent tahap 1 (dimajukan 25 Des atas permintaan pengguna): menu AI Agent, koneksi Claude, agent ber-skill, uji coba, serah terima, batas pemakaian, berdampingan dengan bot n8n
+- [ ] AI Agent tahap 2: alat n8n (cek tagihan/gangguan), membaca gambar, unggah paket skill .zip
 
 ## Fase 9 — Modul Email (kotak surat multi-akun)
 Spesifikasi `docs/PRD-EMAIL.md`, desain acuan `docs/design/email/` (mockup + screenshot terang/gelap).

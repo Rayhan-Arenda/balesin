@@ -15,6 +15,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { aiAgents } from './ai-agents';
 import { createdAtColumn, idColumn, timestamptz, updatedAtColumn } from './columns';
 import { departments } from './departments';
 import { organizations } from './organizations';
@@ -169,6 +170,11 @@ export const channels = pgTable(
      */
     botRequireVerifiedSender: boolean('bot_require_verified_sender').notNull().default(false),
     /**
+     * Agent Claude yang menjawab channel ini (docs/KONTRAK-API-AI-AGENT.md); `null` = bot eksternal
+     * (webhook) atau tanpa bot. Saklar, jam kerja, dan batas waktu bot di atas berlaku sama.
+     */
+    aiAgentId: uuid('ai_agent_id'),
+    /**
      * Fase 5: percakapan BARU dari pelanggan di channel ini langsung masuk departemen ini
      * (diatur dari Pengaturan → Departemen). Kosong = tanpa departemen.
      */
@@ -203,6 +209,11 @@ export const channels = pgTable(
       .on(table.organizationId, table.waPhoneNumberId)
       .where(sql`${table.deletedAt} is null and ${table.type} = 'whatsapp'`),
     index('channels_organization_id_created_at_idx').on(table.organizationId, table.createdAt),
+    foreignKey({
+      name: 'channels_organization_id_ai_agent_id_fk',
+      columns: [table.organizationId, table.aiAgentId],
+      foreignColumns: [aiAgents.organizationId, aiAgents.id],
+    }).onDelete('restrict'),
     foreignKey({
       name: 'channels_organization_id_default_department_id_fk',
       columns: [table.organizationId, table.defaultDepartmentId],

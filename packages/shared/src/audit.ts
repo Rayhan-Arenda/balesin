@@ -96,6 +96,13 @@ export const AUDIT_ACTIONS = {
   channelTested: 'channel.tested',
   /** Saklar bot channel / jam kerja bot / batas waktu bot diubah (Fase 3). */
   channelBotUpdated: 'channel.bot_updated',
+  /** Koneksi Claude disimpan (`keyChanged`, `dailyReplyLimit`) — API key tidak dicatat. */
+  aiSettingsUpdated: 'ai_settings.updated',
+  aiSettingsDeleted: 'ai_settings.deleted',
+  /** Agent Claude (`name`, `model`, `enabled`, jumlah channel) — isi skill tidak dicatat. */
+  aiAgentCreated: 'ai_agent.created',
+  aiAgentUpdated: 'ai_agent.updated',
+  aiAgentDeleted: 'ai_agent.deleted',
   /**
    * Akses per channel diubah (tahap 9.0): `mode`/`previousMode`, departemen & pengguna yang
    * ditambah/dicabut (ID + nama tampilan), jumlah akhir. Tanpa data pelanggan.
@@ -378,6 +385,11 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'channel.deleted': 'Channel dihapus',
   'channel.tested': 'Koneksi channel dites',
   'channel.bot_updated': 'Pengaturan bot channel diubah',
+  'ai_settings.updated': 'Koneksi Claude diubah',
+  'ai_settings.deleted': 'Koneksi Claude diputus',
+  'ai_agent.created': 'AI Agent dibuat',
+  'ai_agent.updated': 'AI Agent diubah',
+  'ai_agent.deleted': 'AI Agent dihapus',
   'channel.access_updated': 'Akses channel diubah',
   'template.created': 'Template pesan dibuat (draf)',
   'template.updated': 'Template pesan diubah',
@@ -522,6 +534,7 @@ export const AUDIT_TARGET_TYPES = [
   'email_template',
   'email_sender',
   'mail_account',
+  'ai_agent',
 ] as const;
 export const auditTargetTypeSchema = z.enum(AUDIT_TARGET_TYPES, {
   error: 'Jenis target tidak dikenal.',
@@ -554,6 +567,7 @@ export const AUDIT_TARGET_TYPE_LABELS: Readonly<Record<AuditTargetType, string>>
   email_template: 'Template email',
   email_sender: 'Pengirim email',
   mail_account: 'Akun email',
+  ai_agent: 'AI Agent',
 };
 
 // ── GET /audit-logs ─────────────────────────────────────────────────────────

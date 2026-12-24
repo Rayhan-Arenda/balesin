@@ -22,7 +22,7 @@ Dipakai agent `security` sebagai checklist. Temuan Tinggi/Kritis = tugas belum s
 - Teknisi hanya bisa membaca/membalas percakapan yang di-assign atau terkait tiketnya.
 
 ## 3. Rahasia
-- Token Meta, App Secret, password SMTP/IMAP, token Telegram: dienkripsi **AES-256-GCM**
+- Token Meta, App Secret, password SMTP/IMAP, token Telegram, API key Claude: dienkripsi **AES-256-GCM**
   dengan master key dari env (`BALESIN_MASTER_KEY`), tidak pernah dikirim ke frontend
   (UI hanya menampilkan 4 karakter terakhir).
 - Tidak ada rahasia di log, pesan error, atau repo. `.env` di `.gitignore`.
@@ -80,6 +80,9 @@ Dipakai agent `security` sebagai checklist. Temuan Tinggi/Kritis = tugas belum s
 - Data pelanggan (nomor, isi chat, foto KTP, bukti transfer) adalah data pribadi
   (UU PDP). Akses dibatasi peran, tercatat di audit log, bisa diekspor/dihapus per
   kontak, retensi media dapat diatur.
+- AI Agent: isi chat & nama pelanggan dikirim ke Anthropic HANYA dari channel yang dipasangi agent;
+  nomor telepon tidak dikirim. Isi pesan pelanggan tidak pernah masuk prompt `system`, dan agent
+  tidak punya alat (`KONTRAK-API-AI-AGENT.md`).
 
 ## 11. Proses review `security`
 Setiap tugas: baca diff → cek checklist relevan → jalankan `pnpm audit` & tes otorisasi →

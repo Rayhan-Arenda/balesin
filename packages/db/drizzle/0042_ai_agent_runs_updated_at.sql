@@ -1,0 +1,1 @@
+ALTER TABLE "ai_agent_runs" ADD COLUMN "updated_at" timestamp with time zone DEFAULT now() NOT NULL;

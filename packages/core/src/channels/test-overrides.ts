@@ -15,12 +15,16 @@ import { cleanEnvSource, isProductionLike, type EnvSource } from '../env';
  *    SMTP tiruan ber-TLS di loopback (mis. `46465`), dipisah koma. Hanya modul Email; Email pengirim
  *    sistem & Channel Email tetap memakai daftar port bawaan.
  *
+ *  - `BALESIN_TEST_ANTHROPIC_BASE_URL` — alamat server Claude tiruan (AI Agent), hanya loopback.
+ *
  * Di lingkungan seperti produksi (NODE_ENV bukan `development`/`test`) variabel ini DITOLAK (proses
  * gagal start) — tidak pernah diam-diam dipakai. Alamat Telegram hanya boleh loopback.
  */
 
 export interface ChannelTestOverrides {
   telegramBaseUrl?: string;
+  /** Server Claude tiruan (AI Agent). */
+  claudeBaseUrl?: string;
   imap?: { allowedPorts?: readonly number[]; testCa?: string };
   /** SMTP tiruan modul Email (Fase 9). */
   mailSmtp?: { allowedPorts: readonly number[] };
@@ -28,6 +32,7 @@ export interface ChannelTestOverrides {
 
 export const CHANNEL_TEST_OVERRIDE_VARIABLES = [
   'BALESIN_TEST_TELEGRAM_BASE_URL',
+  'BALESIN_TEST_ANTHROPIC_BASE_URL',
   'BALESIN_TEST_IMAP_PORTS',
   'BALESIN_TEST_IMAP_CA_FILE',
   'BALESIN_TEST_MAIL_SMTP_PORTS',
@@ -50,6 +55,26 @@ function parsePorts(name: string, value: string): number[] {
   return parsed;
 }
 
+/** Hanya server tiruan di mesin ini. */
+function loopbackOrigin(name: string, value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new ChannelTestOverrideError(`${name} bukan URL yang sah.`);
+  }
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    !(LOOPBACK_HOSTS.has(host) || (isIP(host) !== 0 && host.startsWith('127.')))
+  ) {
+    throw new ChannelTestOverrideError(
+      `${name} harus server tiruan di mesin ini (http://127.0.0.1:<port>).`,
+    );
+  }
+  return url.origin;
+}
+
 export function channelTestOverridesFromEnv(
   source: EnvSource,
   readFile: (path: string) => string = (path) => readFileSync(path, 'utf8'),
@@ -66,22 +91,11 @@ export function channelTestOverridesFromEnv(
 
   const telegram = env.BALESIN_TEST_TELEGRAM_BASE_URL;
   if (telegram !== undefined) {
-    let url: URL;
-    try {
-      url = new URL(telegram);
-    } catch {
-      throw new ChannelTestOverrideError('BALESIN_TEST_TELEGRAM_BASE_URL bukan URL yang sah.');
-    }
-    const host = url.hostname.replace(/^\[|\]$/g, '');
-    if (
-      !['http:', 'https:'].includes(url.protocol) ||
-      !(LOOPBACK_HOSTS.has(host) || (isIP(host) !== 0 && host.startsWith('127.')))
-    ) {
-      throw new ChannelTestOverrideError(
-        'BALESIN_TEST_TELEGRAM_BASE_URL harus server tiruan di mesin ini (http://127.0.0.1:<port>).',
-      );
-    }
-    overrides.telegramBaseUrl = url.origin;
+    overrides.telegramBaseUrl = loopbackOrigin('BALESIN_TEST_TELEGRAM_BASE_URL', telegram);
+  }
+  const claude = env.BALESIN_TEST_ANTHROPIC_BASE_URL;
+  if (claude !== undefined) {
+    overrides.claudeBaseUrl = loopbackOrigin('BALESIN_TEST_ANTHROPIC_BASE_URL', claude);
   }
 
   const ports = env.BALESIN_TEST_IMAP_PORTS;

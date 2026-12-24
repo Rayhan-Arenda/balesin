@@ -2,6 +2,7 @@ import { createLogger, type LogLevel, type Logger } from './logger';
 import { closeRedis, createRedis, pingRedis, type Redis, type RedisRole } from './redis';
 import { withTimeout } from './timeout';
 
+export * from './ai/testing/fake-claude';
 export * from './channels/testing/fake-imap';
 export * from './channels/testing/test-cert';
 export * from './mail-client/testing/fake-mail-imap';

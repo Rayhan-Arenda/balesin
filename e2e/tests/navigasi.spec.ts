@@ -7,6 +7,7 @@ const PRIMARY = [
 ] as const;
 
 const SECONDARY = [
+  { name: 'AI Agent', path: '/ai-agent' },
   { name: 'Tiket', path: '/tiket' },
   { name: 'Laporan', path: '/laporan' },
   { name: 'Pengaturan', path: '/pengaturan' },
@@ -36,7 +37,7 @@ test.describe('navigasi utama', () => {
     test(`${item.name} dapat dibuka`, async ({ page }) => {
       await openApp(page, '/inbox');
       if (isHp(page)) {
-        // HP: Tiket/Laporan/Pengaturan ada di balik "Lainnya".
+        // HP: AI Agent/Tiket/Laporan/Pengaturan ada di balik "Lainnya".
         await expect(mainNav(page).getByRole('link', { name: item.name })).toHaveCount(0);
         await mainNav(page).getByRole('link', { name: 'Lainnya' }).click();
         await expect(page).toHaveURL(/\/lainnya$/);
@@ -70,7 +71,15 @@ test.describe('navigasi utama', () => {
   test('desktop: rail memuat semua menu dan lebarnya 64px', async ({ page }) => {
     test.skip(isHp(page), 'Khusus desktop');
     await openApp(page, '/inbox');
-    for (const name of ['Inbox', 'Kontak', 'Broadcast', 'Tiket', 'Laporan', 'Pengaturan']) {
+    for (const name of [
+      'Inbox',
+      'Kontak',
+      'Broadcast',
+      'AI Agent',
+      'Tiket',
+      'Laporan',
+      'Pengaturan',
+    ]) {
       await expect(mainNav(page).getByRole('link', { name, exact: true })).toBeVisible();
     }
     await expect(mainNav(page).getByRole('link', { name: 'Lainnya' })).toBeHidden();

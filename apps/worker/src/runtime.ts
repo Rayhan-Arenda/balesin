@@ -1,14 +1,24 @@
 import {
+  MESSAGE_JOBS,
+  MESSAGE_JOB_OPTIONS,
   QUEUE_NAMES,
   QUEUE_PREFIX,
   WEBHOOK_JOBS,
   WEBHOOK_JOB_OPTIONS,
+  sendMessageJobId,
+  sendMessageJobPayloadSchema,
   webhookEventJobId,
   webhookEventJobPayloadSchema,
   type Logger,
 } from '@balesin/core';
 import { Queue as BullQueue, type Queue, type Worker } from 'bullmq';
 
+import {
+  createAiAgentQueue,
+  createAiAgentWorker,
+  scheduleAiAgent,
+  type AiAgentJobDeps,
+} from './queues/ai-agent';
 import {
   createBroadcastQueue,
   createBroadcastWorker,
@@ -95,6 +105,8 @@ export interface WorkerServices {
   channels?: Omit<ChannelMailboxDeps, 'logger' | 'enqueuePoll' | 'enqueueEvents'>;
   /** Tahap 9.1 — antrian `email-outbound` (email lewat API, job berkala tiap 5 dtk). Opsional. */
   emailOutbound?: Omit<EmailOutboundDeps, 'logger'>;
+  /** Agent Claude (antrian `ai-agent`, job berkala tiap 2 dtk). Opsional untuk tes. */
+  aiAgent?: Omit<AiAgentJobDeps, 'logger' | 'enqueueSend'>;
   /**
    * Fase 9 — modul Email: antrian `mail` (tick, sinkron, putuskan, retensi) + pengawas IDLE.
    * Opsional untuk tes. `idle: false` = tanpa pengawas IDLE (tes antrian saja).
@@ -143,7 +155,40 @@ export function startWorkers(
   let mailQueue: Queue | undefined;
   let mailScheduleQueue: Queue | undefined;
   let mailSendQueue: Queue | undefined;
+  let aiAgentQueue: Queue | undefined;
+  let messageProducer: Queue | undefined;
   let idleSupervisor: IdleSupervisor | undefined;
+  if (services.aiAgent) {
+    const queue = createAiAgentQueue(options);
+    aiAgentQueue = queue;
+    queue.on('error', () => undefined);
+    // Balasan agent dikirim lewat antrian `messages` yang sama dengan pesan lain.
+    const producer = new BullQueue(QUEUE_NAMES.messages, {
+      connection: options.connection,
+      prefix: options.prefix ?? QUEUE_PREFIX,
+      defaultJobOptions: MESSAGE_JOB_OPTIONS,
+    });
+    messageProducer = producer;
+    producer.on('error', () => undefined);
+    workers.push(
+      createAiAgentWorker(
+        options,
+        {
+          ...services.aiAgent,
+          logger,
+          enqueueSend: async (job) => {
+            await producer.add(MESSAGE_JOBS.send, sendMessageJobPayloadSchema.parse(job), {
+              jobId: sendMessageJobId(job.messageId, 1),
+            });
+          },
+        },
+        queue,
+      ),
+    );
+    scheduleAiAgent(queue).catch((err: unknown) => {
+      logger.error({ err }, 'Jadwal agent Claude gagal didaftarkan');
+    });
+  }
   if (services.mail) {
     const queue = createMailQueue(options);
     mailQueue = queue;
@@ -391,6 +436,8 @@ export function startWorkers(
         mailQueue,
         mailScheduleQueue,
         mailSendQueue,
+        aiAgentQueue,
+        messageProducer,
       ]) {
         if (!queue) continue;
         if (force) await queue.disconnect();

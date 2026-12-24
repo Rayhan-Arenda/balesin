@@ -51,6 +51,8 @@ import { outgoingWebhooksRoutes } from './modules/outgoing-webhooks/outgoing-web
 import { createOutgoingWebhooksService } from './modules/outgoing-webhooks/outgoing-webhooks.service';
 import { apiDocsRoutes } from './modules/public-api/api-docs.routes';
 import { publicApiRoutes, publicOrganizationRate } from './modules/public-api/public-api.routes';
+import { aiAgentsRoutes } from './modules/ai-agents/ai-agents.routes';
+import { createAiAgentsService } from './modules/ai-agents/ai-agents.service';
 import { botRoutes } from './modules/bot/bot.routes';
 import { createBroadcastSettingsService } from './modules/broadcasts/broadcast-settings.service';
 import { broadcastsRoutes } from './modules/broadcasts/broadcasts.routes';
@@ -222,6 +224,8 @@ export interface AppDeps {
     webhookAllowLoopback?: boolean;
     /** HANYA tes: server Bot API Telegram tiruan (alarm + channel Telegram) di loopback. */
     telegramBaseUrl?: string;
+    /** HANYA tes: server Claude tiruan (AI Agent) di loopback. */
+    claudeBaseUrl?: string;
     /**
      * HANYA tes (channel Email, Fase 6): port IMAP server tiruan, CA sertifikat buatan sendiri, dan
      * batas waktu pendek. Produksi: port 993/143, CA sistem.
@@ -727,6 +731,19 @@ export async function buildApp(deps: AppDeps) {
   await app.register(botRoutes, {
     limiter,
     bot: createBotService({ db, publisher: inboxEvents, notifications: deps.notificationQueue }),
+  });
+  // Agent Claude (menu AI Agent): koneksi, agent, uji coba. Yang membalas pelanggan = worker.
+  await app.register(aiAgentsRoutes, {
+    limiter,
+    cookieSecure: config.cookieSecure,
+    aiAgents: createAiAgentsService({
+      db,
+      secretBox,
+      twoFactor,
+      publisher: inboxEvents,
+      notifications: deps.notificationQueue,
+      claudeBaseUrl: deps.overrides?.claudeBaseUrl,
+    }),
   });
   const contactsService = createContactsService({
     db,

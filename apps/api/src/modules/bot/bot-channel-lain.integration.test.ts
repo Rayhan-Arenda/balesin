@@ -646,7 +646,7 @@ describe('perbaikan review bot semua channel', () => {
     expect(refused.statusCode, refused.body).toBe(409);
     expect(refused.json<{ error: { code: string; message: string } }>().error).toMatchObject({
       code: 'CONFLICT',
-      message: expect.stringContaining('Belum ada penerima bot aktif') as unknown,
+      message: expect.stringContaining('Belum ada bot aktif') as unknown,
     });
     expect((await latestConversation(channelId)).status).toBe('unserved');
 

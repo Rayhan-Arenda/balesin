@@ -1,6 +1,15 @@
 import { expect, expectNoHorizontalScroll, isHp, mainNav, openApp, test } from './fixtures';
 
-const ROUTES = ['/inbox', '/kontak', '/broadcast', '/tiket', '/laporan', '/pengaturan', '/lainnya'];
+const ROUTES = [
+  '/inbox',
+  '/kontak',
+  '/broadcast',
+  '/ai-agent',
+  '/tiket',
+  '/laporan',
+  '/pengaturan',
+  '/lainnya',
+];
 
 test.describe('keyboard dan aksesibilitas dasar', () => {
   test('skip link: tab pertama, tampil saat fokus, memindahkan fokus ke konten', async ({
@@ -71,7 +80,7 @@ test.describe('keyboard dan aksesibilitas dasar', () => {
   });
 
   test('tiap halaman: satu h1, satu main, satu nav utama, lang=id', async ({ page }) => {
-    // 7 halaman dimuat penuh dari Vite dev (±350 modul per muat, 3–5 dtk di mesin sibuk): batas
+    // 8 halaman dimuat penuh dari Vite dev (±350 modul per muat, 3–5 dtk di mesin sibuk): batas
     // bawaan 30 dtk tidak menyisakan ruang. Batas waktu bukan asersi.
     test.slow();
     for (const path of ROUTES) {
@@ -84,7 +93,7 @@ test.describe('keyboard dan aksesibilitas dasar', () => {
   });
 
   test('tidak ada gambar tanpa alt dan tombol/link tanpa nama', async ({ page }) => {
-    // 7 halaman dimuat penuh dari Vite dev (±350 modul per muat, 3–5 dtk di mesin sibuk): batas
+    // 8 halaman dimuat penuh dari Vite dev (±350 modul per muat, 3–5 dtk di mesin sibuk): batas
     // bawaan 30 dtk tidak menyisakan ruang. Batas waktu bukan asersi.
     test.slow();
     for (const path of ROUTES) {
@@ -207,7 +216,7 @@ test.describe('ukuran antara dan tata letak', () => {
   });
 
   test('teks tidak terpotong di wadahnya', async ({ page }) => {
-    // 7 halaman dimuat penuh dari Vite dev (±350 modul per muat, 3–5 dtk di mesin sibuk): batas
+    // 8 halaman dimuat penuh dari Vite dev (±350 modul per muat, 3–5 dtk di mesin sibuk): batas
     // bawaan 30 dtk tidak menyisakan ruang. Batas waktu bukan asersi.
     test.slow();
     for (const path of ROUTES) {

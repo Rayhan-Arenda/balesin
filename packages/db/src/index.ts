@@ -5,6 +5,7 @@
  * - Alat bantu tes integrasi: `@balesin/db/testing`.
  */
 export * from './access';
+export * from './ai-agents';
 export * from './broadcasts';
 export * from './client';
 export * from './errors';

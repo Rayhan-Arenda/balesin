@@ -755,13 +755,14 @@ export function createAssignmentService(deps: AssignmentServiceDeps): Assignment
         const at = now();
         const receiverReady = await hasActiveBotReceiver(tx, {
           organizationId: conversation.organizationId,
+          channelId: conversation.channelId,
           channelType: channel.type,
           at,
         });
         if (!receiverReady) {
           throw new AppError('CONFLICT', {
             message:
-              'Belum ada penerima bot aktif untuk channel ini. Tambahkan webhook bot di Pengaturan → Webhook, lalu coba lagi.',
+              'Belum ada bot aktif untuk channel ini. Pasang agent di menu AI Agent atau tambahkan webhook bot, lalu coba lagi.',
           });
         }
         // B3: pesan pelanggan terakhir belum dibalas → batas waktu bot langsung berjalan, dihitung

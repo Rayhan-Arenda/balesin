@@ -38,6 +38,9 @@ describe('migrasi dari nol', () => {
     expect(await publicTables()).toEqual([
       'account_tokens',
       'agent_states',
+      'ai_agent_runs',
+      'ai_agents',
+      'ai_settings',
       'alarm_events',
       'api_key_email_senders',
       'api_keys',

@@ -19,6 +19,17 @@
     border-color var(--duration-fast) var(--ease-out);
 }
 
+.row:has(.input:disabled) {
+  background: var(--surface-2);
+  color: var(--ink-2);
+  cursor: not-allowed;
+}
+
+.input:disabled {
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+
 .row[data-invalid] {
   border-color: var(--danger);
 }

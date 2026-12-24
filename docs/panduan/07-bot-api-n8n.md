@@ -18,8 +18,8 @@ Admin bisa mematikannya di **Pengaturan → API key → Dokumentasi API**.
 ## 7.1 Bot eksternal
 
 Bot eksternal adalah bot di luar Balesin (mis. alur n8n dengan AI) yang menjawab chat lebih
-dulu, lalu menyerahkan ke tim bila perlu. Versi ini belum punya bot AI bawaan atau pembuat alur
-visual; bot dibuat di n8n atau sistem lain.
+dulu, lalu menyerahkan ke tim bila perlu. Kalau balasannya cukup dari skill atau berkas teks, pakai
+[AI Agent bawaan](11-ai-agent.md); tidak perlu n8n. Pembuat alur visual belum ada.
 
 Langkah menghubungkan bot ke nomor WhatsApp:
 

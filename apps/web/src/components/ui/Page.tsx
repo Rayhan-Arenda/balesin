@@ -20,6 +20,7 @@ const parents: Record<PageParent, { to: NonNullable<LinkProps['to']>; label: str
   apiKeys: { to: '/pengaturan/api-key', label: t.apiKeys.title },
   mailAccounts: { to: '/pengaturan/akun-email', label: t.mail.accounts.title },
   broadcast: { to: '/broadcast', label: t.nav.broadcast },
+  aiAgents: { to: '/ai-agent', label: t.nav.aiAgent },
   contacts: { to: '/kontak', label: t.nav.contacts },
   tickets: { to: '/tiket', label: t.nav.tickets },
 };

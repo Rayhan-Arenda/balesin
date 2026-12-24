@@ -139,6 +139,14 @@ function main(config: WorkerConfig): void {
         ...(testOverrides.imap ? { allowLoopback: true } : {}),
       },
     },
+    // Agent Claude (menu AI Agent). Server Claude tiruan hanya stack E2E (variabel tes).
+    aiAgent: {
+      db,
+      secretBox,
+      publisher,
+      notifications: notificationProducer,
+      claudeBaseUrl: testOverrides.claudeBaseUrl,
+    },
     // Tahap 9.1: email lewat API (pola outbox `email_outbound`, SMTP pengirim Channel Email).
     emailOutbound: {
       db,

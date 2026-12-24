@@ -4,7 +4,7 @@ import { createUser } from './pengguna';
 
 /**
  * Menu navigasi mengikuti izin peran (`permissions` di respons sesi), di HP (390) dan desktop
- * (1440): CS dan Teknisi tidak punya `broadcast.send`, jadi Broadcast tidak tampil di rail,
+ * (1440): CS dan Teknisi tidak punya `broadcast.send` & `integrations.manage`, jadi Broadcast dan AI Agent tidak tampil di rail,
  * navigasi bawah, maupun layar "Lainnya"; menu lain yang memang boleh tetap ada. Owner (sesi
  * proyek) tetap melihat semua menu — dijaga `navigasi.spec.ts`.
  */
@@ -29,6 +29,7 @@ for (const role of ['cs', 'teknisi'] as const) {
 
       const nav = mainNav(page);
       await expect(nav.getByRole('link', { name: 'Broadcast' })).toHaveCount(0);
+      await expect(nav.getByRole('link', { name: 'AI Agent' })).toHaveCount(0);
       await expect(nav.getByRole('link', { name: 'Inbox', exact: true })).toBeVisible();
       await expect(nav.getByRole('link', { name: 'Kontak' })).toBeVisible();
 
@@ -39,14 +40,17 @@ for (const role of ['cs', 'teknisi'] as const) {
         await expect(more.getByRole('link', { name: 'Laporan' })).toBeVisible();
         await expect(more.getByRole('link', { name: 'Pengaturan' })).toBeVisible();
         await expect(more.getByRole('link', { name: 'Broadcast' })).toHaveCount(0);
+        await expect(more.getByRole('link', { name: 'AI Agent' })).toHaveCount(0);
       } else {
         for (const name of ['Tiket', 'Laporan', 'Pengaturan']) {
           await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
         }
       }
       // Alamat langsung juga dijaga izin yang sama: dialihkan ke Inbox tanpa permintaan yang ditolak.
-      await page.goto('/broadcast');
-      await expect(page).toHaveURL(/\/inbox$/);
+      for (const path of ['/broadcast', '/ai-agent', '/ai-agent/baru']) {
+        await page.goto(path);
+        await expect(page).toHaveURL(/\/inbox$/);
+      }
       await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
       watched.expectClean();
     } finally {

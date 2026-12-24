@@ -23,6 +23,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { aiAgents } from './ai-agents';
 import { apiKeys } from './api-keys';
 import { broadcastCampaigns } from './broadcasts';
 import { channels } from './channels';
@@ -225,6 +226,8 @@ export const messages = pgTable(
     apiKeyId: uuid('api_key_id'),
     /** Pesan keluar dari kampanye broadcast (Fase 4; `sender_kind = 'broadcast'`, tanpa pengirim). */
     broadcastId: uuid('broadcast_id'),
+    /** Balasan agent Claude (`sender_kind = 'bot'`, tanpa pengirim & API key). */
+    aiAgentId: uuid('ai_agent_id'),
     /** Salinan lokal media (unggahan untuk pesan keluar / cache unduhan pesan masuk). */
     mediaFileId: uuid('media_file_id'),
     /**
@@ -313,6 +316,11 @@ export const messages = pgTable(
       name: 'messages_organization_id_api_key_id_fk',
       columns: [table.organizationId, table.apiKeyId],
       foreignColumns: [apiKeys.organizationId, apiKeys.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'messages_organization_id_ai_agent_id_fk',
+      columns: [table.organizationId, table.aiAgentId],
+      foreignColumns: [aiAgents.organizationId, aiAgents.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'messages_organization_id_broadcast_id_fk',

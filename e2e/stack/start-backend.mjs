@@ -218,6 +218,13 @@ try {
   log(
     `server channel tiruan: Telegram ${fakeChannels.telegramUrl}, IMAP localhost:${fakeChannels.imapPort}, Email IMAP ${fakeChannels.mailImapPort} SMTP ${fakeChannels.mailSmtpPort}`,
   );
+  const fakeClaudeUrl = await startFakeServer(
+    'fake-claude-server.ts',
+    'FAKE_CLAUDE_URL=',
+    'server Claude tiruan',
+  );
+  process.env.BALESIN_TEST_ANTHROPIC_BASE_URL = fakeClaudeUrl;
+  log(`server Claude tiruan di ${fakeClaudeUrl}`);
   children.push(
     run('api', ['--filter', '@balesin/api', 'exec', 'tsx', 'src/index.ts'], { wait: false }),
     run('worker', ['--filter', '@balesin/worker', 'exec', 'tsx', 'src/index.ts'], {

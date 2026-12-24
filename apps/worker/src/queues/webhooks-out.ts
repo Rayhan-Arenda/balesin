@@ -16,6 +16,7 @@ import {
   scrubSecretsInText,
 } from '@balesin/core';
 import {
+  activeAiAgent,
   apiKeys,
   auditLogs,
   channels,
@@ -609,6 +610,26 @@ async function dispatch(db: Database, logger: Logger, now: Date): Promise<number
   });
 }
 
+/** Percakapan kejadian ini ada di channel yang dijawab agent Claude aktif. */
+async function claudeServes(tx: DbExecutor, event: OutgoingEventRow): Promise<boolean> {
+  if (!event.conversationId) return false;
+  const [conversation] = await tx
+    .select({ channelId: conversations.channelId })
+    .from(conversations)
+    .where(
+      and(
+        eq(conversations.organizationId, event.organizationId),
+        eq(conversations.id, event.conversationId),
+      ),
+    );
+  if (!conversation) return false;
+  const active = await activeAiAgent(tx, {
+    organizationId: event.organizationId,
+    channelId: conversation.channelId,
+  });
+  return active !== null;
+}
+
 /** Bangun pengiriman untuk satu kejadian (di dalam savepoint `dispatch`). */
 async function dispatchOne(tx: DbExecutor, event: OutgoingEventRow, now: Date): Promise<number> {
   const endpoints = await tx
@@ -631,12 +652,17 @@ async function dispatchOne(tx: DbExecutor, event: OutgoingEventRow, now: Date): 
   const rows = [];
   // Endpoint "hanya saat bot": pesan masuk dikirim hanya bila bot memegang percakapan SAAT DISPATCH.
   let botHolds: boolean | undefined;
+  const carriesCustomerMessage =
+    event.type === 'message.received' || event.type === 'conversation.bot_resumed';
+  // Channel yang dijawab agent Claude: bot eksternal tidak menerima pesannya (tanpa balasan ganda).
+  const servedByClaude =
+    carriesCustomerMessage &&
+    endpoints.some((endpoint) => endpoint.botOnly || endpoint.format === 'mobichat') &&
+    (await claudeServes(tx, event));
   for (const endpoint of endpoints) {
+    if (servedByClaude && (endpoint.botOnly || endpoint.format === 'mobichat')) continue;
     // P3-2: `conversation.bot_resumed` (membawa pesan pelanggan) dinilai ulang dengan cara yang sama.
-    if (
-      endpoint.botOnly &&
-      (event.type === 'message.received' || event.type === 'conversation.bot_resumed')
-    ) {
+    if (endpoint.botOnly && carriesCustomerMessage) {
       if (botHolds === undefined) {
         const [conversation] = event.conversationId
           ? await tx

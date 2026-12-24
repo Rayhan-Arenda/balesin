@@ -4,6 +4,7 @@
  */
 export const APP_NAME = 'Balesin';
 
+export * from './ai-agents';
 export * from './api-keys';
 export * from './api-routes';
 export * from './audit';

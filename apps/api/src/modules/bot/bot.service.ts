@@ -1,13 +1,5 @@
 import { AppError, type InboxEventPublisher } from '@balesin/core';
-import {
-  channels,
-  conversationEvents,
-  conversations,
-  hasActiveBotReceiver,
-  organizations,
-  recordOutgoingEvent,
-  type Database,
-} from '@balesin/db';
+import { channels, hasActiveBotReceiver, organizations, type Database } from '@balesin/db';
 import {
   BOT_TIMEOUT_DEFAULT_MINUTES,
   botHoursSchema,
@@ -25,6 +17,8 @@ import type { NotificationEnqueuer } from '../../queues/notification-queue';
 import { AUDIT_ACTIONS, recordAudit } from '../audit/audit';
 import { assertActorStillAuthorized } from '../auth/actor-check';
 import type { AuthContext } from '../auth/session.service';
+
+import { announceReleased, releaseBotConversations } from './release-bot';
 
 /**
  * Pengaturan bot per channel (Fase 3, docs/KONTRAK-API-INBOX.md "Bot") — semua jenis channel
@@ -93,6 +87,7 @@ export function createBotService(deps: {
       requireVerifiedSender: row.requireVerifiedSender,
       receiverReady: await hasActiveBotReceiver(db, {
         organizationId,
+        channelId,
         channelType: row.channelType,
         at,
       }),
@@ -180,51 +175,17 @@ export function createBotService(deps: {
         if (input.enabled) return [];
         // Review bot R1: bot dimatikan → percakapan yang sedang dipegang bot diserahkan ke antrian
         // tim (kejadian `handoff` oleh pengguna ini + webhook + push) — tidak ada yang terjebak.
-        const moved = await tx
-          .update(conversations)
-          .set({ status: 'unserved', assigneeUserId: null, botAwaitingSince: null })
-          .where(
-            and(
-              eq(conversations.organizationId, auth.organizationId),
-              eq(conversations.channelId, channelId),
-              eq(conversations.status, 'bot'),
-            ),
-          )
-          .returning({ id: conversations.id, contactId: conversations.contactId });
-        for (const row of moved) {
-          await tx.insert(conversationEvents).values({
-            organizationId: auth.organizationId,
-            conversationId: row.id,
-            kind: 'handoff',
-            actorUserId: auth.user.id,
-          });
-          await recordOutgoingEvent(tx, {
-            organizationId: auth.organizationId,
-            type: 'conversation.handoff',
-            conversationId: row.id,
-            contactId: row.contactId,
-            actorUserId: auth.user.id,
-          });
-        }
-        return moved;
+        return releaseBotConversations(tx, {
+          organizationId: auth.organizationId,
+          channelIds: [channelId],
+          actorUserId: auth.user.id,
+        });
       });
-      if (released.length > 0) {
-        await deps.publisher?.publish(
-          released.map((row) => ({
-            type: 'conversation.updated' as const,
-            organizationId: auth.organizationId,
-            conversationId: row.id,
-          })),
-        );
-        for (const row of released) {
-          await deps.notifications?.enqueue({
-            organizationId: auth.organizationId,
-            kind: 'queued',
-            conversationId: row.id,
-            actorUserId: auth.user.id,
-          });
-        }
-      }
+      await announceReleased(deps, {
+        organizationId: auth.organizationId,
+        conversationIds: released,
+        actorUserId: auth.user.id,
+      });
       return load(auth.organizationId, channelId);
     },
   };

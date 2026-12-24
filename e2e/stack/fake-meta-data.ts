@@ -68,6 +68,11 @@ export const FAKE_META = {
       display: '+62 811-0000-1018',
       verifiedName: 'Maju Jaya Broadcast',
     },
+    inboxAiAgent: {
+      id: '100000000000019',
+      display: '+62 811-0000-1019',
+      verifiedName: 'Maju Jaya AI Agent',
+    },
   },
   profile: {
     about: 'Internet cepat untuk rumah dan kantor.',

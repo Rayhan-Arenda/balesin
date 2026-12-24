@@ -98,6 +98,7 @@ export async function botAwareInitialStatus(
   // diparkir di bot. Berlaku sama untuk semua jenis channel (DECISIONS 2026-11-19).
   const receiver = await hasActiveBotReceiver(context.tx, {
     organizationId: context.organizationId,
+    channelId: context.channelId,
     channelType: row.type,
     at: context.receivedAt,
   });

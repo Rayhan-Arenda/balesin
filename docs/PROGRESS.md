@@ -1,7 +1,7 @@
 # Progress
 
 **Fase aktif:** 9 — Modul Email (`docs/PRD-EMAIL.md`). 9.0, 9.1, 9A, 9B SELESAI — **dirilis v1.1.0** (24 Nov, PR #8 → `e8c1316`, Rilis run 45310874741 hijau); server: naik ke 1.1.0 lewat langkah manual BUTUH-TOBING #23 (insiden update); perbaikan CLI = **kandidat 1.1.1** di `dev`; **9C–9E menunggu keputusan Tobing**
-**Terakhir diperbarui:** 2026-12-25 (poles desain Email; commit lokal, akses repo menunggu BUTUH-TOBING #24)
+**Terakhir diperbarui:** 2026-12-25 (AI Agent tahap 1; commit lokal, akses repo menunggu BUTUH-TOBING #24)
 
 ## Selesai
 
@@ -112,6 +112,7 @@
 - **Insiden update produksi 1.0.0 → 1.1.0 (24 Nov) → kandidat 1.1.1** (`deploy/balesin`, `deploy/install.sh`): unduhan rilis timeout → CLI v1.0.0 memakai compose lama (image terkunci digest 1.0.0) dan mencatat 1.1.0 = sukses palsu; tanda tangan wajib tidak berlaku karena tag v1.0.0 mendahului commit "wajib bawaan" (installer menulis `BALESIN_REQUIRE_SIGNATURE=0`). Perbaikan: berkas rilis tak terambil = batal (compose lama hanya jalur pengembang tanpa kunci digest), versi disimpan hanya bila kontainer yang berjalan = target (selain itu rollback), unduhan dicoba 3×, catatan versi yang salah dibetulkan di awal `update`, `status` menampilkan versi berjalan, migrasi sekali `BALESIN_REQUIRE_SIGNATURE` 0 → 1 (penanda `BALESIN_SIGNATURE_POLICY_MIGRATED`). Tes `update-versi-berjalan-deploy.test.ts` (bash + stub, replay insiden). Server: langkah manual BUTUH-TOBING #23. Rilis 1.1.1 = PR dev → main + tag.
 - **Poles desain Email** (25 Des, lokal di `dev`): fokus ke kolom password saat server menolaknya, hitungan nol ("Semua sudah dibaca", "kosong"), penanda gambar luar yang diblokir, hasil tes multi-baris, tombol "Tambah alias" & toast 44px di HP, keterangan zona bahaya. 9 layar dinilai di 390 & 1440 terang/gelap: lolos.
 - **Tambah & ubah kontak ala MobiChat** (25 Des, lokal di `dev`, permintaan pengguna): tombol "Tambah kontak" (`POST /contacts`, `contacts.manage`; nomor kembar ditunjukkan, tidak ditimpa), pensil di kepala chat (desktop), nomor tampil di dialog "Ubah kontak", "Tambah isian umum" di Atribut kontak. Lihat DECISIONS 2026-12-25.
+- **AI Agent tahap 1** (25 Des, lokal di `dev`, permintaan pengguna): menu AI Agent (Owner/Admin), koneksi Claude, agent ber-skill (tempel/unggah SKILL.md), panel uji coba, serah terima otomatis, batas per chat & per hari, daftar bot n8n + panduan. Migrasi 0041–0042 (`ai_settings`, `ai_agents`, `ai_agent_runs`, `channels.ai_agent_id`, `messages.ai_agent_id`). Tes API: suite penuh 1357/1361; 4 gagal karena batas waktu saat mesin sibuk (hook 30 detik, kueri 200.000 baris), ketiga berkasnya lulus 39/39 saat diulang sendirian. Belum pernah dicoba dengan API key Claude sungguhan. Kontrak: `KONTRAK-API-AI-AGENT.md`.
 
 ## Sedang dikerjakan (posisi 0efafe4)
 - **Berikutnya: Fase 9 — Modul Email** (ditambahkan 22 Nov atas permintaan Tobing): spesifikasi

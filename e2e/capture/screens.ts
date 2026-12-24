@@ -29,6 +29,7 @@ import { integrationScreens } from './screens-integrasi';
 import { teamScreens } from './screens-tim';
 import { templateScreens } from './screens-template';
 import { broadcastScreens } from './screens-broadcast';
+import { aiAgentScreens } from './screens-ai-agent';
 import { crmScreens } from './screens-crm';
 import { channelConnectionScreens } from './screens-kanal';
 import { brandingScreens } from './screens-merek';
@@ -1007,6 +1008,7 @@ export const screens: Screen[] = [
   ...templateScreens,
   // Fase 4: broadcast, konektor data, alarm Telegram, pengaturan broadcast.
   ...broadcastScreens,
+  ...aiAgentScreens,
   ...crmScreens,
   ...channelConnectionScreens,
   // Fase 7: white-label (Pengaturan → Merek, halaman masuk bermerek).

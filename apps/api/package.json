@@ -12,6 +12,7 @@
     "test:deploy": "vitest run --config vitest.deploy.config.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@balesin/core": "workspace:*",
     "@balesin/db": "workspace:*",
     "@balesin/shared": "workspace:*",

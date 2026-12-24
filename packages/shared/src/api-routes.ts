@@ -349,6 +349,19 @@ export const API_ROUTES = {
     settings: `${API_PREFIX}/settings/api`,
   },
   /** Pengaturan → Webhook keluar (`integrations.manage`, Fase 3; docs/KONTRAK-WEBHOOK-KELUAR.md). */
+  /** AI Agent (docs/KONTRAK-API-AI-AGENT.md) — semua `integrations.manage`. */
+  aiAgents: {
+    /** GET/PUT/DELETE — koneksi Claude (PUT & DELETE + konfirmasi identitas). */
+    settings: `${API_PREFIX}/ai/settings`,
+    /** POST — periksa API key tersimpan. */
+    settingsTest: `${API_PREFIX}/ai/settings/test`,
+    /** GET — agent, bot eksternal, channel; POST — buat agent. */
+    list: `${API_PREFIX}/ai/agents`,
+    /** POST — uji coba isi formulir (tidak disimpan, tidak dikirim ke pelanggan). */
+    test: `${API_PREFIX}/ai/agents/test`,
+    /** GET/PUT/DELETE — satu agent. */
+    agent: `${API_PREFIX}/ai/agents/:agentId`,
+  },
   outgoingWebhooks: {
     /** GET — daftar; POST — buat (+ konfirmasi; rahasia tampil SEKALI). */
     list: `${API_PREFIX}/settings/webhooks`,

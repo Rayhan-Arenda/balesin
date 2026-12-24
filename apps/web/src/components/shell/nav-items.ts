@@ -1,6 +1,7 @@
 import type { AuthenticatedSession, Permission } from '@balesin/shared';
 import type { LinkProps } from '@tanstack/react-router';
 import {
+  Bot,
   ChartColumn,
   Ellipsis,
   Mail,
@@ -77,6 +78,14 @@ export const navItems: readonly NavItem[] = [
     icon: Megaphone,
     placement: 'primary',
     permission: 'broadcast.send',
+  },
+  {
+    id: 'ai-agent',
+    to: '/ai-agent',
+    label: t.nav.aiAgent,
+    icon: Bot,
+    placement: 'secondary',
+    permission: 'integrations.manage',
   },
   {
     id: 'tickets',

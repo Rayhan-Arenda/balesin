@@ -288,6 +288,20 @@
       "when": 1795420411007,
       "tag": "0040_mail_review_9b",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798141317803,
+      "tag": "0041_ai_agent",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798143492771,
+      "tag": "0042_ai_agent_runs_updated_at",
+      "breakpoints": true
     }
   ]
 }

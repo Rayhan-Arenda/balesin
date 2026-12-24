@@ -27,3 +27,10 @@ minimumReleaseAge: 1440
 allowBuilds:
   esbuild: true
   msgpackr-extract: false
+
+# SDK Claude membawa `@opentelemetry/api`, yang juga peer OPSIONAL drizzle-orm & vitest. Tanpa ini
+# pnpm memasang drizzle-orm dua salinan (api/worker beda dengan packages/db) dan tipenya bentrok.
+# Balesin tidak memakai OpenTelemetry.
+overrides:
+  'drizzle-orm>@opentelemetry/api': '-'
+  'vitest>@opentelemetry/api': '-'

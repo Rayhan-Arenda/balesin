@@ -89,7 +89,7 @@ Diturunkan dari kebiasaan tim di MobiChat (lihat `docs/reference/mobichat/`).
 | **Jam kerja bot** terpisah dari jam kerja tim (mis. bot 24 jam, agen jam kantor) | PENTING |
 | Aturan otomasi sederhana (jika tag X → assign ke tim Y) | PENTING |
 | Builder alur visual (pengganti "Flow"/WhatsApp Flow) | NANTI |
-| AI agent bawaan dengan knowledge base | NANTI (Sky Tech pakai n8n) |
+| AI agent bawaan: Claude membalas memakai skill/berkas pengetahuan, serah terima ke tim, berdampingan dengan bot n8n | PENTING (diminta 25 Des 2026; `KONTRAK-API-AI-AGENT.md`) |
 
 ### 3.5 Template & broadcast
 | Fitur | Prioritas |

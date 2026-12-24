@@ -69,6 +69,11 @@ export const QUEUE_NAMES = {
    * diantre tick `mail-send-tick` setelah masa batal. Konkurensi 4, satu SMTP per akun (sewa Redis).
    */
   mailSend: 'mail-send',
+  /**
+   * Agent Claude (docs/KONTRAK-API-AI-AGENT.md): job berkala `tick` (tiap 2 dtk) mencari percakapan
+   * `bot` yang menunggu balasan, `reply` per pesan pelanggan (payload hanya ID).
+   */
+  aiAgent: 'ai-agent',
 } as const;
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
 
@@ -157,6 +162,23 @@ export const MESSAGE_JOB_OPTIONS = {
 export function sendMessageJobId(messageId: string, attempt: number): string {
   return `msg-${messageId}-${String(attempt)}`;
 }
+
+// ── Antrian `ai-agent` ─────────────────────────────────────────────────────
+
+export const AI_AGENT_JOBS = {
+  /** Cari percakapan yang menunggu balasan agent. */
+  tick: 'tick',
+  /** Jawab satu pesan pelanggan. */
+  reply: 'reply',
+} as const;
+
+export const aiAgentReplyJobPayloadSchema = z.strictObject({
+  organizationId: z.uuid(),
+  conversationId: z.uuid(),
+  /** Pesan pelanggan terakhir saat job dibuat. */
+  messageId: z.uuid(),
+});
+export type AiAgentReplyJobPayload = z.infer<typeof aiAgentReplyJobPayloadSchema>;
 
 // ── Antrian `notifications` (Web Push) ──────────────────────────────────────
 

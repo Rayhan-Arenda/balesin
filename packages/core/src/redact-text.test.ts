@@ -719,3 +719,13 @@ describe('waktu sensor linear terhadap panjang teks', () => {
     expect(large).toBeLessThan(Math.max(small, 1) * 24);
   });
 });
+
+describe('API key Claude', () => {
+  it('disensor di teks bebas dan di dalam objek, sisa kalimat tetap terbaca', () => {
+    const key = `sk-ant-api03-${'a1B2_'.repeat(12)}`;
+    const text = scrubSecretsInText(`Ditolak: ${key} tidak sah`);
+    expect(text).not.toContain(key.slice(12));
+    expect(text).toContain('tidak sah');
+    expect(JSON.stringify(redactSecrets({ message: `kunci ${key}` }))).not.toContain(key.slice(12));
+  });
+});

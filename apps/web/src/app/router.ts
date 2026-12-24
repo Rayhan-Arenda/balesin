@@ -515,6 +515,37 @@ const apiKeysRoute = createRoute({
   ),
 });
 
+/** Menu AI Agent: `integrations.manage` (Owner, Admin). */
+const aiAgentsRoute = createRoute({
+  getParentRoute,
+  path: 'ai-agent',
+  staticData: { page: { title: t.nav.aiAgent, parent: 'more' } },
+  beforeLoad: ({ context }) => guardNavRoute(context.session, navPermission('/ai-agent')),
+  component: lazyRouteComponent(() => import('../features/ai-agent/AiAgentsPage'), 'AiAgentsPage'),
+});
+
+const aiAgentNewRoute = createRoute({
+  getParentRoute,
+  path: 'ai-agent/baru',
+  staticData: { page: { title: t.aiAgent.create, parent: 'aiAgents' } },
+  beforeLoad: ({ context }) => guardNavRoute(context.session, navPermission('/ai-agent')),
+  component: lazyRouteComponent(
+    () => import('../features/ai-agent/AiAgentEditorPage'),
+    'AiAgentNewPage',
+  ),
+});
+
+const aiAgentRoute = createRoute({
+  getParentRoute,
+  path: 'ai-agent/$agentId',
+  staticData: { page: { title: t.aiAgent.editor.title, parent: 'aiAgents' } },
+  beforeLoad: ({ context }) => guardNavRoute(context.session, navPermission('/ai-agent')),
+  component: lazyRouteComponent(
+    () => import('../features/ai-agent/AiAgentEditorPage'),
+    'AiAgentEditorPage',
+  ),
+});
+
 /** Pengaturan → Webhook keluar: `integrations.manage` (Owner, Admin). */
 const webhooksRoute = createRoute({
   getParentRoute,
@@ -837,6 +868,9 @@ const appChildren = [
   apiKeysRoute,
   emailOutboundRoute,
   webhooksRoute,
+  aiAgentsRoute,
+  aiAgentNewRoute,
+  aiAgentRoute,
   connectorsRoute,
   alarmsRoute,
   channelWizardRoute,

@@ -12,6 +12,7 @@ export type PageParent =
   | 'apiKeys'
   | 'mailAccounts'
   | 'broadcast'
+  | 'aiAgents'
   | 'contacts'
   | 'tickets';
 

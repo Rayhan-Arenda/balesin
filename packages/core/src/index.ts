@@ -4,6 +4,7 @@
  * penutupan rapi, definisi antrian.
  * Boleh memakai modul Node; JANGAN diimpor dari web (pakai `@balesin/shared`).
  */
+export * from './ai';
 export * from './channels';
 export * from './crypto';
 export * from './env';

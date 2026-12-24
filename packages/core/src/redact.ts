@@ -128,6 +128,8 @@ const COMMON_PATTERNS: readonly Replacement[] = [
   [/\b(sha(?:1|256|384|512)=)[A-Fa-f0-9]{16,}/g, `$1${REDACTED}`],
   // Token akses Meta (selalu berawalan "EAA")
   [/\bEAA[A-Za-z0-9]{20,}/g, REDACTED],
+  // API key Claude (menu AI Agent)
+  [/\bsk-ant-[A-Za-z0-9_-]{8,}/g, `sk-ant-${REDACTED}`],
   // API key Balesin: blsn_<prefix>_<secret> — prefix dibiarkan agar key bisa dikenali
   [/\b(blsn_[A-Za-z0-9]+_)[A-Za-z0-9_-]{8,}/g, `$1${REDACTED}`],
   // Rahasia penanda tangan webhook keluar Balesin
