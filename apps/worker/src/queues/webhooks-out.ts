@@ -16,10 +16,10 @@ import {
   scrubSecretsInText,
 } from '@balesin/core';
 import {
-  activeAiAgent,
   apiKeys,
   auditLogs,
   channels,
+  claudeServesChannel,
   contactTags,
   contacts,
   conversations,
@@ -610,8 +610,8 @@ async function dispatch(db: Database, logger: Logger, now: Date): Promise<number
   });
 }
 
-/** Percakapan kejadian ini ada di channel yang dijawab agent Claude aktif. */
-async function claudeServes(tx: DbExecutor, event: OutgoingEventRow): Promise<boolean> {
+/** Percakapan kejadian ini ada di channel yang dijawab Claude (agent atau aplikasi Claude). */
+async function claudeServes(tx: DbExecutor, event: OutgoingEventRow, at: Date): Promise<boolean> {
   if (!event.conversationId) return false;
   const [conversation] = await tx
     .select({ channelId: conversations.channelId })
@@ -623,11 +623,11 @@ async function claudeServes(tx: DbExecutor, event: OutgoingEventRow): Promise<bo
       ),
     );
   if (!conversation) return false;
-  const active = await activeAiAgent(tx, {
+  return claudeServesChannel(tx, {
     organizationId: event.organizationId,
     channelId: conversation.channelId,
+    at,
   });
-  return active !== null;
 }
 
 /** Bangun pengiriman untuk satu kejadian (di dalam savepoint `dispatch`). */
@@ -658,7 +658,7 @@ async function dispatchOne(tx: DbExecutor, event: OutgoingEventRow, now: Date): 
   const servedByClaude =
     carriesCustomerMessage &&
     endpoints.some((endpoint) => endpoint.botOnly || endpoint.format === 'mobichat') &&
-    (await claudeServes(tx, event));
+    (await claudeServes(tx, event, now));
   for (const endpoint of endpoints) {
     if (servedByClaude && (endpoint.botOnly || endpoint.format === 'mobichat')) continue;
     // P3-2: `conversation.bot_resumed` (membawa pesan pelanggan) dinilai ulang dengan cara yang sama.

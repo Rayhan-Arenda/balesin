@@ -1,7 +1,7 @@
 # Progress
 
 **Fase aktif:** 9 — Modul Email (`docs/PRD-EMAIL.md`). 9.0, 9.1, 9A, 9B SELESAI — **dirilis v1.1.0** (24 Nov, PR #8 → `e8c1316`, Rilis run 45310874741 hijau); server: naik ke 1.1.0 lewat langkah manual BUTUH-TOBING #23 (insiden update); perbaikan CLI = **kandidat 1.1.1** di `dev`; **9C–9E menunggu keputusan Tobing**
-**Terakhir diperbarui:** 2026-12-25 (AI Agent tahap 1; commit lokal, akses repo menunggu BUTUH-TOBING #24)
+**Terakhir diperbarui:** 2026-12-25 (aplikasi Claude lewat konektor; commit lokal, akses repo menunggu BUTUH-TOBING #24)
 
 ## Selesai
 
@@ -113,6 +113,7 @@
 - **Poles desain Email** (25 Des, lokal di `dev`): fokus ke kolom password saat server menolaknya, hitungan nol ("Semua sudah dibaca", "kosong"), penanda gambar luar yang diblokir, hasil tes multi-baris, tombol "Tambah alias" & toast 44px di HP, keterangan zona bahaya. 9 layar dinilai di 390 & 1440 terang/gelap: lolos.
 - **Tambah & ubah kontak ala MobiChat** (25 Des, lokal di `dev`, permintaan pengguna): tombol "Tambah kontak" (`POST /contacts`, `contacts.manage`; nomor kembar ditunjukkan, tidak ditimpa), pensil di kepala chat (desktop), nomor tampil di dialog "Ubah kontak", "Tambah isian umum" di Atribut kontak. Lihat DECISIONS 2026-12-25.
 - **AI Agent tahap 1** (25 Des, lokal di `dev`, permintaan pengguna): menu AI Agent (Owner/Admin), koneksi Claude, agent ber-skill (tempel/unggah SKILL.md), panel uji coba, serah terima otomatis, batas per chat & per hari, daftar bot n8n + panduan. Migrasi 0041–0042 (`ai_settings`, `ai_agents`, `ai_agent_runs`, `channels.ai_agent_id`, `messages.ai_agent_id`). Tes API: suite penuh 1357/1361; 4 gagal karena batas waktu saat mesin sibuk (hook 30 detik, kueri 200.000 baris), ketiga berkasnya lulus 39/39 saat diulang sendirian. Belum pernah dicoba dengan API key Claude sungguhan. Kontrak: `KONTRAK-API-AI-AGENT.md`.
+- **Aplikasi Claude (Pro/Max/Ultra)** (25 Des, lokal di `dev`, permintaan pengguna): Claude milik pengguna membuka chat Balesin lewat konektor `POST /api/mcp` (izin baca / siapkan saran / balas langsung, channel dipilih, nomor disembunyikan bawaan), panggilan otomatis lewat Fire URL tugas claude.ai yang hanya membawa jumlah chat, halaman pemasangan 3 langkah. Batas balasan agent di server kini opsional (bawaan tanpa batas) + pengaman bot lawan bot 20 balasan/10 menit. Migrasi 0043 (`claude_apps`, `claude_app_runs`, `channels.claude_app_enabled`). Suite penuh: shared 229, core 878, worker 218, web 1143 lulus semua; db 1 gagal dan api 1 gagal (penjaga pola) sudah diperbaiki dan lulus; 4 tes api lain gagal saat mesin sibuk, lulus 26/26 saat diulang sendirian. Ditemukan saat E2E dan diperbaiki, termasuk di agent tahap 1: (a) pertanyaan yang masuk di detik balasan dianggap sudah dijawab, kini memakai urutan kedatangan `messages.number`; (b) chat yang diserahkan lalu dikembalikan ke bot membuat Claude dipanggil berulang tanpa hasil. E2E desktop `ai-agent*.spec.ts` hijau 2× dari database bersih. Review keamanan & desain dikerjakan sesi utama, bukan agent terpisah. **Belum dicoba dengan akun Claude sungguhan** (BUTUH-TOBING #26).
 
 ## Sedang dikerjakan (posisi 0efafe4)
 - **Berikutnya: Fase 9 — Modul Email** (ditambahkan 22 Nov atas permintaan Tobing): spesifikasi

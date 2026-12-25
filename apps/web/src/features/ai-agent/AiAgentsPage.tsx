@@ -18,22 +18,25 @@ import { Skeleton, SkeletonRegion } from '../../components/ui/Skeleton';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { t } from '../../i18n/id';
 import { isApiError } from '../../lib/api/client';
-import { aiAgentsQuery, aiSettingsQuery } from './ai-agent-queries';
+import { aiAgentsQuery, aiSettingsQuery, claudeAppQuery } from './ai-agent-queries';
 import styles from './AiAgent.module.css';
+import { ClaudeAppCard } from './ClaudeAppCard';
 import { ClaudeConnectionCard } from './ClaudeConnectionCard';
 import './route-state';
 
 const c = t.aiAgent;
 
 /**
- * Menu AI Agent (`integrations.manage`): koneksi Claude, agent Claude yang membalas langsung dari
- * Balesin, dan bot n8n (penerima webhook pesan masuk yang sudah ada).
+ * Menu AI Agent (`integrations.manage`): aplikasi Claude yang membuka chat di sini (langganan
+ * Pro/Max/Ultra), agent yang membalas langsung dari server (API key), dan bot n8n (penerima webhook
+ * pesan masuk yang sudah ada).
  */
 export function AiAgentsPage() {
   const settings = useQuery(aiSettingsQuery);
   const list = useQuery(aiAgentsQuery);
   const removed = useRouterState({ select: (state) => state.location.state.deletedAgent });
-  const failed = settings.error ?? list.error;
+  const claudeApp = useQuery(claudeAppQuery);
+  const failed = settings.error ?? list.error ?? claudeApp.error;
 
   return (
     <Page
@@ -50,8 +53,9 @@ export function AiAgentsPage() {
             {c.removed(removed)}
           </Notice>
         ) : null}
-        {settings.data && list.data ? (
+        {settings.data && list.data && claudeApp.data ? (
           <>
+            <ClaudeAppCard app={claudeApp.data} />
             <ClaudeConnectionCard settings={settings.data.settings} />
             <AgentSection data={list.data} connected={settings.data.settings.connected} />
             <ExternalSection data={list.data} />
@@ -67,6 +71,7 @@ export function AiAgentsPage() {
                 onClick={() => {
                   void settings.refetch();
                   void list.refetch();
+                  void claudeApp.refetch();
                 }}
               >
                 {t.common.retry}
@@ -92,6 +97,8 @@ function agentStatus(agent: AiAgentSummary, connected: boolean) {
 }
 
 function AgentSection({ data, connected }: { data: AiAgentListResponse; connected: boolean }) {
+  // Tanpa API key, agent di server belum relevan: jangan menyuruh membuatnya.
+  if (data.agents.length === 0 && !connected) return null;
   if (data.agents.length === 0) {
     return (
       <section className={styles.card} aria-label={c.agentsTitle}>
@@ -100,7 +107,7 @@ function AgentSection({ data, connected }: { data: AiAgentListResponse; connecte
           title={c.emptyTitle}
           body={c.emptyBody}
           actions={
-            <Button asChild variant={connected ? 'primary' : 'secondary'}>
+            <Button asChild variant="primary">
               <Link to="/ai-agent/baru">{c.createFirst}</Link>
             </Button>
           }

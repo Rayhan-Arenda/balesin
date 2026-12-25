@@ -199,18 +199,18 @@ describe('mengelola API key', () => {
     const listed = await call(harness.app, 'GET', API_ROUTES.apiKeys.list, undefined, {
       cookie: owner.cookie,
     });
-    expect(listed.body).not.toContain(created.secret.split('_').at(-1));
+    expect(listed.body).not.toContain(created.secret.slice(-43));
     expect(apiKeyListResponseSchema.parse(listed.json()).apiKeys).toHaveLength(1);
     const [stored] = await harness.db.select().from(apiKeys);
     expect(stored?.secretHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(JSON.stringify(stored)).not.toContain(created.secret.split('_').at(-1));
+    expect(JSON.stringify(stored)).not.toContain(created.secret.slice(-43));
     const audit = await harness.db
       .select()
       .from(auditLogs)
       .where(eq(auditLogs.action, 'api_key.created'));
     expect(audit).toHaveLength(1);
-    expect(JSON.stringify(audit)).not.toContain(created.secret.split('_').at(-1));
-    expect(JSON.stringify(harness.logs.lines)).not.toContain(created.secret.split('_').at(-1));
+    expect(JSON.stringify(audit)).not.toContain(created.secret.slice(-43));
+    expect(JSON.stringify(harness.logs.lines)).not.toContain(created.secret.slice(-43));
     const summary = securitySummaryResponseSchema.parse(
       (
         await call(harness.app, 'GET', API_ROUTES.audit.securitySummary, undefined, {

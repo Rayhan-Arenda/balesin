@@ -82,7 +82,7 @@ interface World {
 
 async function world(
   agent: Partial<typeof aiAgents.$inferInsert> = {},
-  dailyReplyLimit = 100,
+  dailyReplyLimit: number | null = null,
 ): Promise<World & { messageId: string }> {
   const organization = await insertOrganization(db, { timezone: 'Asia/Jakarta' });
   const organizationId = organization.id;
@@ -229,6 +229,66 @@ describe('balasan', () => {
     expect(logs.text()).not.toContain(KEY);
   });
 
+  it('pertanyaan yang datang sesudah balasan dijawab, walau cap waktunya lebih awal', async () => {
+    const w = await world();
+    claude.answer = ({ body }) => {
+      const last = body.messages.filter((message) => message.role === 'user').at(-1)?.content ?? '';
+      return { action: 'reply', message: `jawaban: ${last}` };
+    };
+    const answers: (string | null | undefined)[] = [];
+    // 0 = detik yang sama dengan balasan; 30 = webhook terlambat, lebih awal dari pesan pertama.
+    let messageId = w.messageId;
+    for (const secondsAgo of [null, 0, 30]) {
+      if (secondsAgo !== null) {
+        messageId = await inbound(w, `tanya ${String(secondsAgo)}`, secondsAgo + 0.5);
+        await db
+          .update(conversations)
+          .set({ botAwaitingSince: new Date(NOW.getTime() - 5_000) })
+          .where(eq(conversations.id, w.id));
+      }
+      expect(await dueConversations(db, NOW)).toContainEqual(job({ ...w, messageId }));
+      expect(await replyWithAgent(deps(), job({ ...w, messageId }), false)).toBe('replied');
+      answers.push((await lastOutbound(w))?.text);
+      expect(await dueConversations(db, NOW)).not.toContainEqual(job({ ...w, messageId }));
+    }
+    expect(answers).toEqual([
+      'jawaban: Berapa harga paket?',
+      'jawaban: tanya 0',
+      'jawaban: tanya 30',
+    ]);
+    expect(claude.requests).toHaveLength(3);
+  });
+
+  it('dikembalikan ke bot setelah diserahkan: pesan yang sama dijawab sekali, tidak berputar', async () => {
+    const w = await world();
+    const resume = () =>
+      db
+        .update(conversations)
+        .set({ status: 'bot', botAwaitingSince: new Date(NOW.getTime() - 5_000) })
+        .where(eq(conversations.id, w.id));
+    claude.answer = () => ({ status: 401, type: 'authentication_error' });
+    await expectHandoff(w, 'failed');
+    expect(await lastOutbound(w)).toBeUndefined();
+
+    await resume();
+    claude.answer = () => ({ action: 'reply', message: 'Rp200.000 per bulan.' });
+    expect(await replyWithAgent(deps(), job(w), true)).toBe('replied');
+    const reply = (await lastOutbound(w))!;
+    expect(reply.text).toBe('Rp200.000 per bulan.');
+    expect(await conversationOf(w)).toMatchObject({ status: 'bot', botAwaitingSince: null });
+    expect(await runsOf(w)).toMatchObject([
+      { outcome: 'replied', reason: null, replyMessageId: reply.id },
+    ]);
+
+    // Sudah dibalas lalu dikembalikan lagi: ke tim, tanpa memanggil Claude.
+    const calls = claude.requests.length;
+    await resume();
+    expect(await replyWithAgent(deps(), job(w), true)).toBe('handoff');
+    expect(await conversationOf(w)).toMatchObject({ status: 'unserved', botAwaitingSince: null });
+    expect(claude.requests).toHaveLength(calls);
+    expect(await runsOf(w)).toMatchObject([{ outcome: 'replied', replyMessageId: reply.id }]);
+  });
+
   it('menunggu pelanggan selesai mengetik, tetapi tidak lebih dari 20 detik', async () => {
     const w = await world();
     const recent = new Date(NOW.getTime() - 1_000);
@@ -335,6 +395,28 @@ describe('serah terima ke tim', () => {
     const daily = await world({}, 1);
     await run(daily, newId(), new Date(NOW.getTime() - 60_000));
     await expectHandoff(daily, 'daily_limit');
+  });
+
+  it('bawaan tanpa batas; hanya balasan beruntun (dua bot saling membalas) yang dihentikan', async () => {
+    const runs = (w: World, count: number, secondsApart: number) =>
+      db.insert(aiAgentRuns).values(
+        Array.from({ length: count }, (_, index) => ({
+          organizationId: w.organizationId,
+          agentId: w.agentId,
+          conversationId: w.id,
+          inboundMessageId: newId(),
+          outcome: 'replied' as const,
+          model: 'claude-opus-5-6' as const,
+          createdAt: new Date(NOW.getTime() - (index + 1) * secondsApart * 1_000),
+        })),
+      );
+    // 600 balasan dalam sehari, jarang-jarang: tetap dijawab.
+    const busy = await world();
+    await runs(busy, 600, 120);
+    expect(await replyWithAgent(deps(), job(busy), true)).toBe('replied');
+    const loop = await world();
+    await runs(loop, 20, 20);
+    await expectHandoff(loop, 'loop');
   });
 
   it('jendela 24 jam tertutup / pengiriman dijeda → tim, tanpa pesan yang pasti gagal', async () => {

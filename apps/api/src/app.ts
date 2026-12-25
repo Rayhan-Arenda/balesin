@@ -52,6 +52,9 @@ import { createOutgoingWebhooksService } from './modules/outgoing-webhooks/outgo
 import { apiDocsRoutes } from './modules/public-api/api-docs.routes';
 import { publicApiRoutes, publicOrganizationRate } from './modules/public-api/public-api.routes';
 import { aiAgentsRoutes } from './modules/ai-agents/ai-agents.routes';
+import { claudeAppRoutes } from './modules/claude-app/claude-app.routes';
+import { createClaudeAppService } from './modules/claude-app/claude-app.service';
+import { claudeMcpRoutes } from './modules/claude-app/claude-mcp.routes';
 import { createAiAgentsService } from './modules/ai-agents/ai-agents.service';
 import { botRoutes } from './modules/bot/bot.routes';
 import { createBroadcastSettingsService } from './modules/broadcasts/broadcast-settings.service';
@@ -745,6 +748,21 @@ export async function buildApp(deps: AppDeps) {
       claudeBaseUrl: deps.overrides?.claudeBaseUrl,
     }),
   });
+  // Aplikasi Claude (Pro/Max/Ultra) yang membuka chat lewat konektor `/api/mcp`.
+  await app.register(claudeAppRoutes, {
+    limiter,
+    cookieSecure: config.cookieSecure,
+    claudeApp: createClaudeAppService({
+      db,
+      secretBox,
+      apiKeyPepper,
+      twoFactor,
+      appUrl: config.appUrl,
+      publisher: inboxEvents,
+      notifications: deps.notificationQueue,
+      claudeBaseUrl: deps.overrides?.claudeBaseUrl,
+    }),
+  });
   const contactsService = createContactsService({
     db,
     publisher: inboxEvents,
@@ -823,6 +841,16 @@ export async function buildApp(deps: AppDeps) {
     limiter,
   });
   const panel = createPanelService({ db, publisher: inboxEvents, accessDenied });
+  await app.register(claudeMcpRoutes, {
+    mcp: {
+      db,
+      logger: deps.logger,
+      outbound,
+      assignment,
+      panel,
+      organizationRate: publicOrganizationRate(limiter),
+    },
+  });
   // Lapisan kompatibel MobiChat (Fase 3): `/api/public/*` + `/api/bot/*`, header `X-API-Key`.
   const mediaSigner = createMediaUrlSigner(config.masterKey, new URL(config.appUrl).origin);
   await app.register(mobichatRoutes, {

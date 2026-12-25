@@ -47,8 +47,12 @@ export const AI_AGENT_LIMITS = {
   handoffKeywords: 20,
   handoffKeyword: 40,
   handoffMessage: 500,
-  maxReplies: { min: 1, max: 50, default: 20 },
-  dailyReplies: { min: 1, max: 50_000, default: 500 },
+  /** Batas OPSIONAL: bawaannya tanpa batas. */
+  maxReplies: { min: 1, max: 500 },
+  dailyReplies: { min: 1, max: 1_000_000 },
+  /** Pengaman dua bot saling membalas: sebanyak ini balasan dalam `loopMinutes` = serahkan ke tim. */
+  loopReplies: 20,
+  loopMinutes: 10,
   testMessages: 20,
   testMessage: 2_000,
 } as const;
@@ -84,7 +88,8 @@ export const aiSettingsSchema = z.object({
   connected: z.boolean(),
   /** 4 karakter terakhir kunci. */
   apiKeyTail: z.string().nullable(),
-  dailyReplyLimit: z.number().int(),
+  /** `null` = tanpa batas. */
+  dailyReplyLimit: z.number().int().nullable(),
   /** Balasan agent dalam 24 jam terakhir. */
   repliesLast24h: z.number().int(),
   lastTestCode: z.enum(AI_CONNECTION_CODES).nullable(),
@@ -98,15 +103,17 @@ export const aiApiKeySchema = z
   .string({ error: 'Isi API key Claude.' })
   .trim()
   .regex(
-    /^sk-ant-(?!admin)[A-Za-z0-9_-]{20,300}$/,
-    'API key Claude diawali "sk-ant-". Buat di Claude Console → API keys.',
+    // `oat` = token langganan claude.ai: Anthropic melarangnya dipakai aplikasi lain.
+    /^sk-ant-(?!admin|oat)[A-Za-z0-9_-]{20,300}$/,
+    'API key Claude diawali "sk-ant-api". Buat di Claude Console → API keys.',
   );
 
 const dailyReplyLimitSchema = z
   .number({ error: 'Isi batas balasan per hari.' })
   .int('Isi angka bulat.')
   .min(L.dailyReplies.min, 'Minimal 1 balasan per hari.')
-  .max(L.dailyReplies.max, 'Maksimal 50.000 balasan per hari.');
+  .max(L.dailyReplies.max, 'Maksimal 1.000.000 balasan per hari.')
+  .nullable();
 
 export const updateAiSettingsRequestSchema = z.object({
   /** Kosong = kunci lama tetap. */
@@ -185,12 +192,13 @@ export const aiAgentInputSchema = z
       .max(L.handoffMessage, 'Pesan serah terima maksimal 500 karakter.')
       .transform((value) => (value === '' ? null : value))
       .nullable(),
-    /** Setelah sebanyak ini balasan dalam satu percakapan, chat diserahkan ke tim. */
+    /** Setelah sebanyak ini balasan dalam satu percakapan, chat diserahkan ke tim. `null` = tanpa batas. */
     maxReplies: z
       .number({ error: 'Isi batas balasan per chat.' })
       .int('Isi angka bulat.')
       .min(L.maxReplies.min, 'Minimal 1 balasan.')
-      .max(L.maxReplies.max, 'Maksimal 50 balasan.'),
+      .max(L.maxReplies.max, 'Maksimal 500 balasan.')
+      .nullable(),
     /** Channel yang dijawab agent ini. */
     channelIds: z.array(z.uuid()).max(100),
   })
@@ -248,6 +256,8 @@ export const aiAgentListResponseSchema = z.object({
   channels: z.array(
     channelRefSchema.extend({
       agentId: z.uuid().nullable(),
+      /** Dibuka lewat aplikasi Claude (`claude-app.ts`). */
+      claudeApp: z.boolean(),
       botEnabled: z.boolean(),
     }),
   ),
@@ -267,7 +277,7 @@ export const aiAgentSchema = z.object({
   documents: z.array(z.object({ title: z.string(), content: z.string() })),
   handoffKeywords: z.array(z.string()),
   handoffMessage: z.string().nullable(),
-  maxReplies: z.number().int(),
+  maxReplies: z.number().int().nullable(),
   channelIds: z.array(z.uuid()),
   updatedAt: isoDateTimeSchema,
 });
@@ -286,6 +296,7 @@ export const AI_HANDOFF_REASONS = [
   'keyword',
   'max_replies',
   'daily_limit',
+  'loop',
   'unsupported_message',
   'refused',
   'agent_unavailable',
@@ -300,6 +311,7 @@ export const AI_HANDOFF_REASON_LABELS: Readonly<Record<AiHandoffReason, string>>
   keyword: 'Kata kunci serah terima',
   max_replies: 'Batas balasan per chat tercapai',
   daily_limit: 'Batas balasan harian tercapai',
+  loop: 'Balasan beruntun terlalu cepat, mungkin lawan bicaranya bot',
   unsupported_message: 'Pesan berupa gambar, suara, atau berkas',
   refused: 'Claude tidak bisa menjawab pesan ini',
   agent_unavailable: 'Agent dimatikan atau Claude terputus',

@@ -170,6 +170,8 @@ export const AI_AGENT_JOBS = {
   tick: 'tick',
   /** Jawab satu pesan pelanggan. */
   reply: 'reply',
+  /** Panggil tugas Claude pengguna bila ada chat menunggu aplikasi Claude. */
+  claudeApp: 'claude-app',
 } as const;
 
 export const aiAgentReplyJobPayloadSchema = z.strictObject({

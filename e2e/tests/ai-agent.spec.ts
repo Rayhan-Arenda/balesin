@@ -25,6 +25,7 @@ test('hubungkan Claude, buat agent dari SKILL.md, balas pelanggan, lalu serahkan
   const { page } = watched;
 
   await openApp(page, '/ai-agent');
+  await page.getByRole('button', { name: 'Pakai API key' }).click();
   await page.getByLabel('API key Claude').fill(FAKE_CLAUDE.apiKey);
   await page.getByRole('button', { name: 'Hubungkan', exact: true }).click();
   await confirmAsSecondOwner(page, owner, 'Simpan koneksi Claude?', 'Hubungkan');

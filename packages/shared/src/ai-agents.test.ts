@@ -47,6 +47,7 @@ describe('isian agent', () => {
   it('menolak model asing, batas balasan di luar rentang, dan pengetahuan yang terlalu panjang', () => {
     expect(aiAgentInputSchema.safeParse({ ...input, model: 'model-lain' }).success).toBe(false);
     expect(aiAgentInputSchema.safeParse({ ...input, maxReplies: 0 }).success).toBe(false);
+    expect(aiAgentInputSchema.parse({ ...input, maxReplies: null }).maxReplies).toBeNull();
     const content = 'a'.repeat(AI_AGENT_LIMITS.documentContent);
     const result = aiAgentInputSchema.safeParse({
       ...input,
@@ -59,9 +60,10 @@ describe('isian agent', () => {
     expect(result.error?.issues[0]?.path).toEqual(['documents']);
   });
 
-  it('API key: hanya kunci biasa, bukan admin key', () => {
+  it('API key: hanya kunci biasa, bukan admin key atau token langganan claude.ai', () => {
     expect(aiApiKeySchema.safeParse(`sk-ant-api03-${'a'.repeat(40)}`).success).toBe(true);
     expect(aiApiKeySchema.safeParse(`sk-ant-admin01-${'a'.repeat(40)}`).success).toBe(false);
+    expect(aiApiKeySchema.safeParse(`sk-ant-oat01-${'a'.repeat(40)}`).success).toBe(false);
     expect(aiApiKeySchema.safeParse('kunci').success).toBe(false);
   });
 

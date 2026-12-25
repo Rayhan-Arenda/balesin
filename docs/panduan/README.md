@@ -26,7 +26,7 @@ email juga bisa masuk ke inbox yang sama.
 | 8 | [Pemeliharaan server](08-pemeliharaan.md) | Perintah `balesin`: update, backup, restore, status, log, pemulihan password Owner |
 | 9 | [Tanya jawab](09-tanya-jawab.md) | Masalah yang sering terjadi dan cara mengatasinya |
 | 10 | [Modul Email](10-modul-email.md) | Menu Email: menghubungkan akun, akses per anggota, verifikasi alamat pengirim, membaca, menulis, membalas, batalkan kirim |
-| 11 | [AI Agent](11-ai-agent.md) | Menghubungkan Claude, membuat agent dengan skill, uji coba, serah terima ke tim |
+| 11 | [AI Agent](11-ai-agent.md) | Memakai langganan Claude (Pro/Max/Ultra) atau API key, membuat agent dengan skill, uji coba, serah terima ke tim |
 
 ## Siapa membaca apa
 

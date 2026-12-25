@@ -73,6 +73,11 @@ export const FAKE_META = {
       display: '+62 811-0000-1019',
       verifiedName: 'Maju Jaya AI Agent',
     },
+    inboxClaudeApp: {
+      id: '100000000000020',
+      display: '+62 811-0000-1020',
+      verifiedName: 'Maju Jaya Aplikasi Claude',
+    },
   },
   profile: {
     about: 'Internet cepat untuk rumah dan kantor.',

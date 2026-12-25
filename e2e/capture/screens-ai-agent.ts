@@ -10,17 +10,80 @@ const NOW = new Date().toISOString();
 const SETTINGS = {
   connected: true,
   apiKeyTail: 'x7Qp',
-  dailyReplyLimit: 500,
+  dailyReplyLimit: null,
   repliesLast24h: 86,
   lastTestCode: 'ok',
   lastTestedAt: NOW,
   updatedAt: NOW,
 };
 const CHANNELS = [
-  { id: id(11), name: 'CS utama', type: 'whatsapp', agentId: id(1), botEnabled: true },
-  { id: id(12), name: 'Telegram CS', type: 'telegram', agentId: id(2), botEnabled: true },
-  { id: id(13), name: 'Penagihan', type: 'whatsapp', agentId: null, botEnabled: false },
+  {
+    id: id(11),
+    name: 'CS utama',
+    type: 'whatsapp',
+    agentId: id(1),
+    claudeApp: false,
+    botEnabled: true,
+  },
+  {
+    id: id(12),
+    name: 'Telegram CS',
+    type: 'telegram',
+    agentId: id(2),
+    claudeApp: false,
+    botEnabled: true,
+  },
+  {
+    id: id(13),
+    name: 'Penagihan',
+    type: 'whatsapp',
+    agentId: null,
+    claudeApp: true,
+    botEnabled: true,
+  },
+  {
+    id: id(14),
+    name: 'Pemasangan baru',
+    type: 'whatsapp',
+    agentId: null,
+    claudeApp: false,
+    botEnabled: false,
+  },
 ];
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const CONNECTION = {
+  mode: 'reply',
+  channelIds: [id(13)],
+  hidePhone: true,
+  keyPrefix: 'blsn_live_3f9a1c7e',
+  keyActive: true,
+  lastUsedAt: ago(4),
+  replies: 164,
+};
+const CLAUDE_APP = {
+  serverUrl: 'https://balesin.majujaya.co.id/api/mcp',
+  reachable: true,
+  connection: CONNECTION as object | null,
+  trigger: {
+    enabled: true,
+    tokenTail: 'k9Lm',
+    lastCode: 'ok' as string | null,
+    runs: [
+      [4, 'auto', 3, 'ok'],
+      [9, 'auto', 1, 'ok'],
+      [27, 'auto', 6, 'rate_limited'],
+      [58, 'test', 0, 'ok'],
+    ].map(([minutes, kind, waiting, code], index) => ({
+      id: id(40 + index),
+      kind,
+      waiting,
+      code,
+      sessionUrl: code === 'ok' ? `https://claude.ai/code/session_${String(index)}` : null,
+      createdAt: ago(Number(minutes)),
+    })) as object[],
+  },
+};
+const NO_TRIGGER = { enabled: false, tokenTail: null, lastCode: null, runs: [] };
 const summary = (n: number, name: string, extra: object) => ({
   id: id(n),
   name,
@@ -68,12 +131,25 @@ const AGENT = {
   ],
   handoffKeywords: ['cs', 'admin', 'operator', 'manusia'],
   handoffMessage: null,
-  maxReplies: 20,
+  maxReplies: null,
   channelIds: [id(11)],
   updatedAt: NOW,
 };
 
-async function mock(page: Page, options: { settings?: object; list?: object } = {}) {
+async function mock(
+  page: Page,
+  options: { settings?: object; list?: object; claudeApp?: object } = {},
+) {
+  await page.route(`${API}/claude-app`, (route) => {
+    const app = { ...CLAUDE_APP, ...options.claudeApp };
+    // Baru dibuat: kunci contoh (bukan kunci sungguhan) tampil sekali.
+    return route.request().method() === 'PUT'
+      ? json(route, {
+          app: { ...app, connection: { ...CONNECTION, lastUsedAt: null, replies: 0 } },
+          secret: `blsn_live_3f9a1c7e_${'Contoh'.repeat(7)}`,
+        })
+      : json(route, { app, secret: null });
+  });
   await page.route(`${API}/settings`, (route) =>
     json(route, { settings: { ...SETTINGS, ...options.settings } }),
   );
@@ -118,7 +194,7 @@ export const aiAgentScreens: Screen[] = [
   {
     name: 'ai-agent-kosong',
     path: '/ai-agent',
-    waitFor: 'text=Belum ada agent',
+    waitFor: 'text=Pakai API key',
     before: (page) =>
       mock(page, {
         settings: {
@@ -130,6 +206,52 @@ export const aiAgentScreens: Screen[] = [
           updatedAt: null,
         },
         list: { agents: [], externalBots: [] },
+        claudeApp: { connection: null, trigger: NO_TRIGGER },
+      }),
+    tall: true,
+  },
+  {
+    name: 'ai-agent-claude',
+    path: '/ai-agent/claude',
+    waitFor: 'text=Panggilan terakhir',
+    before: (page) => mock(page),
+    tall: true,
+  },
+  {
+    name: 'ai-agent-claude-baru',
+    path: '/ai-agent/claude',
+    waitFor: 'text=Pemasangan baru',
+    before: (page) => mock(page, { claudeApp: { connection: null, trigger: NO_TRIGGER } }),
+    tall: true,
+  },
+  {
+    name: 'ai-agent-claude-pasang',
+    path: '/ai-agent/claude',
+    waitFor: 'text=Pemasangan baru',
+    before: (page) => mock(page, { claudeApp: { connection: null, trigger: NO_TRIGGER } }),
+    prepare: async (page) => {
+      await page.getByRole('checkbox', { name: /Penagihan/ }).check();
+      await page.getByRole('button', { name: 'Buat sambungan' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('Password', { exact: true }).fill('sandi-contoh-saja');
+      await dialog.getByLabel('Kode verifikasi').fill('123456');
+      await dialog.getByRole('button', { name: 'Buat sambungan' }).click();
+      await page.getByText('Kunci sambungan', { exact: true }).waitFor();
+    },
+    tall: true,
+  },
+  {
+    name: 'ai-agent-claude-lokal',
+    path: '/ai-agent/claude',
+    waitFor: 'text=Claude Code',
+    before: (page) =>
+      mock(page, {
+        claudeApp: {
+          serverUrl: 'http://localhost:5173/api/mcp',
+          reachable: false,
+          connection: { ...CONNECTION, lastUsedAt: null, replies: 0 },
+          trigger: { ...NO_TRIGGER, tokenTail: 'k9Lm', lastCode: 'invalid_token' },
+        },
       }),
     tall: true,
   },

@@ -361,6 +361,14 @@ export const API_ROUTES = {
     test: `${API_PREFIX}/ai/agents/test`,
     /** GET/PUT/DELETE — satu agent. */
     agent: `${API_PREFIX}/ai/agents/:agentId`,
+    /** GET/PUT/DELETE — sambungan aplikasi Claude (PUT & DELETE + konfirmasi identitas). */
+    claudeApp: `${API_PREFIX}/ai/claude-app`,
+    /** POST — ganti API key sambungan (+ konfirmasi; kunci tampil SEKALI). */
+    claudeAppKey: `${API_PREFIX}/ai/claude-app/key`,
+    /** PUT — panggilan otomatis ke tugas Claude (+ konfirmasi). */
+    claudeTrigger: `${API_PREFIX}/ai/claude-app/trigger`,
+    /** POST — panggil tugas Claude sekali untuk mencoba. */
+    claudeTriggerTest: `${API_PREFIX}/ai/claude-app/trigger/test`,
   },
   outgoingWebhooks: {
     /** GET — daftar; POST — buat (+ konfirmasi; rahasia tampil SEKALI). */

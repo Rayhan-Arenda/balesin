@@ -31,7 +31,7 @@ export function emptyAgentForm(): AgentForm {
     documents: [],
     handoffKeywords: c.defaultKeywords,
     handoffMessage: '',
-    maxReplies: String(AI_AGENT_LIMITS.maxReplies.default),
+    maxReplies: '',
     channelIds: [],
   };
 }
@@ -42,17 +42,23 @@ export function agentFormFrom(agent: AiAgent): AgentForm {
     ...values,
     handoffKeywords: agent.handoffKeywords.join(', '),
     handoffMessage: agent.handoffMessage ?? '',
-    maxReplies: String(agent.maxReplies),
+    maxReplies: agent.maxReplies === null ? '' : String(agent.maxReplies),
   };
+}
+
+/** Isian angka opsional: kosong = `null` (tanpa batas), bukan angka = `undefined` (ditolak skema). */
+export function optionalNumber(value: string): number | null | undefined {
+  const text = value.trim();
+  if (text === '') return null;
+  return /^\d+$/.test(text) ? Number(text) : undefined;
 }
 
 export function parseAgentForm(
   form: AgentForm,
 ): { input: AiAgentInput; errors: null } | { input: null; errors: FieldErrors } {
-  const maxReplies = form.maxReplies.trim();
   const parsed = aiAgentInputSchema.safeParse({
     ...form,
-    maxReplies: /^\d+$/.test(maxReplies) ? Number(maxReplies) : undefined,
+    maxReplies: optionalNumber(form.maxReplies),
     handoffKeywords: form.handoffKeywords
       .split(/[,\n]/)
       .map((word) => word.trim())

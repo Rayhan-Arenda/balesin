@@ -20,6 +20,7 @@ import { endpoints } from '../../lib/api/endpoints';
 import { apiFieldErrors, zodFieldErrors, type FieldErrors } from '../../lib/form';
 import { isConfirmationError } from '../identity/confirmation-error';
 import { IdentityDialog } from '../identity/IdentityDialog';
+import { optionalNumber } from './agent-form';
 import { aiAgentKeys } from './ai-agent-queries';
 import styles from './AiAgent.module.css';
 
@@ -27,15 +28,16 @@ const c = t.aiAgent.connection;
 
 /**
  * Koneksi Claude: API key (isian tak terkendali, tidak pernah kembali dari server) dan batas balasan
- * harian. Sudah terhubung = ringkas satu baris; "Atur" membuka formulirnya. Simpan & putus butuh
- * konfirmasi identitas.
+ * harian opsional. Ringkas satu baris; tombolnya membuka formulir. Simpan & putus butuh konfirmasi
+ * identitas.
  */
 export function ClaudeConnectionCard({ settings }: { settings: AiSettings }) {
   const queryClient = useQueryClient();
   const keyRef = useRef<HTMLInputElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState(false);
-  const [limit, setLimit] = useState(String(settings.dailyReplyLimit));
+  const savedLimit = settings.dailyReplyLimit === null ? '' : String(settings.dailyReplyLimit);
+  const [limit, setLimit] = useState(savedLimit);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState<UpdateAiSettingsRequest | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -61,7 +63,7 @@ export function ClaudeConnectionCard({ settings }: { settings: AiSettings }) {
     const apiKey = keyRef.current?.value.trim() ?? '';
     const parsed = updateAiSettingsRequestSchema.safeParse({
       ...(apiKey ? { apiKey } : {}),
-      dailyReplyLimit: /^\d+$/.test(limit.trim()) ? Number(limit) : undefined,
+      dailyReplyLimit: optionalNumber(limit),
     });
     const problems = parsed.success ? {} : zodFieldErrors(parsed.error);
     if (!settings.connected && apiKey === '') problems.apiKey = c.keyRequired;
@@ -105,8 +107,6 @@ export function ClaudeConnectionCard({ settings }: { settings: AiSettings }) {
     settings.connected && settings.lastTestCode && settings.lastTestCode !== 'ok'
       ? AI_CONNECTION_MESSAGES[settings.lastTestCode]
       : null;
-  const open = editing || !settings.connected;
-
   return (
     <section className={styles.card} aria-labelledby="claude-connection">
       <div className={styles.cardHeadRow}>
@@ -147,7 +147,7 @@ export function ClaudeConnectionCard({ settings }: { settings: AiSettings }) {
             : t.api.network}
         </Notice>
       ) : null}
-      {open ? (
+      {editing ? (
         <form className={styles.form} onSubmit={submit} noValidate>
           <SecretField
             ref={keyRef}
@@ -158,12 +158,13 @@ export function ClaudeConnectionCard({ settings }: { settings: AiSettings }) {
           />
           <TextField
             label={c.limitLabel}
+            optional
             hint={c.limitHint}
             value={limit}
             onChange={(event) => setLimit(event.target.value)}
             error={errors.dailyReplyLimit}
             inputMode="numeric"
-            maxLength={5}
+            maxLength={7}
             className={styles.short}
           />
           <p className={styles.hint}>{c.privacy}</p>
@@ -181,17 +182,15 @@ export function ClaudeConnectionCard({ settings }: { settings: AiSettings }) {
               ) : undefined
             }
           >
-            {settings.connected ? (
-              <Button
-                onClick={() => {
-                  setEditing(false);
-                  setErrors({});
-                  setLimit(String(settings.dailyReplyLimit));
-                }}
-              >
-                {t.aiAgent.cancel}
-              </Button>
-            ) : null}
+            <Button
+              onClick={() => {
+                setEditing(false);
+                setErrors({});
+                setLimit(savedLimit);
+              }}
+            >
+              {t.aiAgent.cancel}
+            </Button>
             <Button ref={saveRef} type="submit" variant="primary">
               {settings.connected ? c.save : c.connect}
             </Button>
@@ -199,11 +198,13 @@ export function ClaudeConnectionCard({ settings }: { settings: AiSettings }) {
         </form>
       ) : (
         <div className={styles.buttons}>
-          <Button onClick={() => setEditing(true)}>{c.edit}</Button>
-          <Button loading={test.isPending} onClick={() => test.mutate()}>
-            {test.isPending ? null : <Icon icon={PlugZap} size={16} />}
-            {test.isPending ? c.testing : c.test}
-          </Button>
+          <Button onClick={() => setEditing(true)}>{settings.connected ? c.edit : c.start}</Button>
+          {settings.connected ? (
+            <Button loading={test.isPending} onClick={() => test.mutate()}>
+              {test.isPending ? null : <Icon icon={PlugZap} size={16} />}
+              {test.isPending ? c.testing : c.test}
+            </Button>
+          ) : null}
         </div>
       )}
       <IdentityDialog

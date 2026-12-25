@@ -1,6 +1,6 @@
 import { AppError, type Logger } from '@balesin/core';
-import { apiKeys, type Database } from '@balesin/db';
-import { apiKeyHasScope, type ApiKeyScope } from '@balesin/shared';
+import { apiKeys, claudeApps, type Database } from '@balesin/db';
+import { apiKeyHasScope, CLAUDE_MCP_ROUTE, type ApiKeyScope } from '@balesin/shared';
 import type { FastifyRequest } from 'fastify';
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 
@@ -15,6 +15,9 @@ import { ipAllowed, parseApiKey, secretMatches } from './api-key-token';
  *  2. kegagalan per IP dibatasi (`api-key-gagal`, 30/menit) — HANYA jalur gagal (key sah tetap dilayani);
  *  3. key dicari lewat `<id>`, rahasia dibandingkan waktu-konstan (HMAC berlada);
  *  4. dicabut/kedaluwarsa → 401; IP di luar daftar key → 403; scope kurang → 403;
+ *     Kunci sambungan aplikasi Claude hanya berlaku di konektornya (`/api/mcp`): di sana channel yang
+ *     tidak dipilih dan nomor pelanggan disembunyikan, sedangkan API publik tidak mengenal batas itu.
+ *     Sebaliknya, konektor menolak key lain walau scope-nya cukup;
  *  5. batas laju per key (`api-key`, 300/menit) → 429;
  *  6. `last_used_at` diperbarui paling sering sekali per menit.
  * Nilai key TIDAK PERNAH ditulis ke log (header `authorization` sudah disensor logger).
@@ -115,11 +118,19 @@ export function createApiKeyAuthenticator(deps: {
       const parsed = parseApiKey(presented);
       if (!parsed || !pepper) return fail(ipKey, invalid);
 
-      const [key] = await db
-        .select()
+      const [found] = await db
+        .select({ key: apiKeys, claudeAppKeyId: claudeApps.apiKeyId })
         .from(apiKeys)
+        .leftJoin(
+          claudeApps,
+          and(
+            eq(claudeApps.organizationId, apiKeys.organizationId),
+            eq(claudeApps.apiKeyId, apiKeys.id),
+          ),
+        )
         .where(eq(apiKeys.lookupKey, parsed.lookupKey))
         .limit(1);
+      const key = found?.key;
       const at = now();
       if (
         !key ||
@@ -132,6 +143,14 @@ export function createApiKeyAuthenticator(deps: {
       if (!ipAllowed(client.ip, key.allowedIps)) {
         throw new AppError('FORBIDDEN', {
           message: 'Alamat IP ini tidak diizinkan memakai API key tersebut.',
+        });
+      }
+      const isClaudeKey = Boolean(found?.claudeAppKeyId);
+      if (isClaudeKey !== (request.routeOptions.url === CLAUDE_MCP_ROUTE)) {
+        throw new AppError('FORBIDDEN', {
+          message: isClaudeKey
+            ? 'Kunci ini hanya berlaku untuk aplikasi Claude. Buat API key lain di Pengaturan → API key.'
+            : 'API key ini bukan kunci aplikasi Claude. Buat di menu AI Agent.',
         });
       }
       if (scope !== null && !apiKeyHasScope(key.scopes, scope)) {

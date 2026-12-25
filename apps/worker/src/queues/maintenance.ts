@@ -29,6 +29,7 @@ import {
   recordOutgoingEvent,
   upsertSyncedTemplates,
   type Database,
+  type DbExecutor,
 } from '@balesin/db';
 import { Queue, UnrecoverableError, Worker } from 'bullmq';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
@@ -295,30 +296,56 @@ export async function handoffTimedOutBots(
       )
       .limit(BOT_TIMEOUTS_BATCH)
       .for('update', { of: conversations, skipLocked: true });
-    for (const row of due) {
-      await tx
-        .update(conversations)
-        .set({ status: 'unserved', assigneeUserId: null, botAwaitingSince: null })
-        .where(
-          and(eq(conversations.organizationId, row.organizationId), eq(conversations.id, row.id)),
-        );
-      await tx.insert(conversationEvents).values({
-        organizationId: row.organizationId,
-        conversationId: row.id,
-        kind: 'handoff',
-        actorUserId: null,
-        apiKeyId: null,
-      });
-      await recordOutgoingEvent(tx, {
-        organizationId: row.organizationId,
-        type: 'conversation.handoff',
-        conversationId: row.id,
-        contactId: row.contactId,
-      });
-    }
+    await handOffBots(tx, due);
     return due;
   });
-  if (moved.length === 0) return 0;
+  await announceHandedOff(moved, options);
+  return moved.length;
+}
+
+export interface BotConversationRef {
+  id: string;
+  organizationId: string;
+  contactId: string;
+}
+
+/** Pindahkan percakapan `bot` (baris sudah dikunci) ke antrian tim; pelaku = sistem. */
+export async function handOffBots(
+  tx: DbExecutor,
+  rows: readonly BotConversationRef[],
+): Promise<void> {
+  for (const row of rows) {
+    await tx
+      .update(conversations)
+      .set({ status: 'unserved', assigneeUserId: null, botAwaitingSince: null })
+      .where(
+        and(eq(conversations.organizationId, row.organizationId), eq(conversations.id, row.id)),
+      );
+    await tx.insert(conversationEvents).values({
+      organizationId: row.organizationId,
+      conversationId: row.id,
+      kind: 'handoff',
+      actorUserId: null,
+      apiKeyId: null,
+    });
+    await recordOutgoingEvent(tx, {
+      organizationId: row.organizationId,
+      type: 'conversation.handoff',
+      conversationId: row.id,
+      contactId: row.contactId,
+    });
+  }
+}
+
+/** Setelah commit `handOffBots`: perbarui layar inbox dan beri tahu tim. */
+export async function announceHandedOff(
+  moved: readonly BotConversationRef[],
+  options: {
+    publisher?: InboxEventPublisher | undefined;
+    notifications?: Pick<NotificationProducer, 'enqueue'> | undefined;
+  },
+): Promise<void> {
+  if (moved.length === 0) return;
   await (options.publisher ?? NOOP_INBOX_EVENT_PUBLISHER).publish(
     moved.map((row) => ({
       type: 'conversation.updated' as const,
@@ -333,7 +360,6 @@ export async function handoffTimedOutBots(
       conversationId: row.id,
     })),
   );
-  return moved.length;
 }
 
 /**

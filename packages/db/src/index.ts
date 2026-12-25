@@ -6,6 +6,7 @@
  */
 export * from './access';
 export * from './ai-agents';
+export * from './claude-app';
 export * from './broadcasts';
 export * from './client';
 export * from './errors';

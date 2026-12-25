@@ -4,6 +4,7 @@ import {
   type AiAgent,
   type AiAgentListResponse,
   type AiSettings,
+  type ClaudeApp,
 } from '@balesin/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -24,7 +25,7 @@ const TAKEN_ID = '7c1c2a90-2222-4c4c-9a9a-000000000002';
 const settings: AiSettings = {
   connected: true,
   apiKeyTail: 'WXYZ',
-  dailyReplyLimit: 500,
+  dailyReplyLimit: null,
   repliesLast24h: 12,
   lastTestCode: 'ok',
   lastTestedAt: '2026-12-25T01:00:00.000Z',
@@ -71,15 +72,37 @@ const list: AiAgentListResponse = {
     },
   ],
   channels: [
-    { id: CHANNEL_ID, name: 'CS utama', type: 'whatsapp', agentId: AGENT_ID, botEnabled: true },
+    {
+      id: CHANNEL_ID,
+      name: 'CS utama',
+      type: 'whatsapp',
+      agentId: AGENT_ID,
+      claudeApp: false,
+      botEnabled: true,
+    },
     {
       id: TAKEN_ID,
       name: 'Telegram CS',
       type: 'telegram',
       agentId: '7c1c2a90-1111-4c4c-9a9a-000000000009',
+      claudeApp: false,
       botEnabled: true,
     },
+    {
+      id: '7c1c2a90-2222-4c4c-9a9a-000000000003',
+      name: 'Penagihan',
+      type: 'whatsapp',
+      agentId: null,
+      claudeApp: true,
+      botEnabled: false,
+    },
   ],
+};
+const claudeApp: ClaudeApp = {
+  serverUrl: 'https://balesin.contoh.test/api/mcp',
+  reachable: true,
+  connection: null,
+  trigger: { enabled: false, tokenTail: null, lastCode: null, runs: [] },
 };
 const agentUrl = apiPath(routes.agent, { agentId: AGENT_ID });
 
@@ -87,6 +110,7 @@ function handlers(extra: Record<string, FakeHandler> = {}): Record<string, FakeH
   return {
     [`GET ${routes.settings}`]: () => json({ settings }),
     [`GET ${routes.list}`]: () => json(list),
+    [`GET ${routes.claudeApp}`]: () => json({ app: claudeApp, secret: null }),
     [`GET ${agentUrl}`]: () => json({ agent }),
     [`PUT ${agentUrl}`]: ({ body }) => json({ agent: { ...agent, ...(body as object) } }),
     ...extra,
@@ -120,14 +144,20 @@ describe('daftar AI Agent', () => {
         },
       }),
     });
-    const connect = await screen.findByRole('button', { name: c.connection.connect });
+    expect(await screen.findByRole('link', { name: c.claudeApp.connect })).toHaveAttribute(
+      'href',
+      '/ai-agent/claude',
+    );
+    fireEvent.click(screen.getByRole('button', { name: c.connection.start }));
+    const connect = screen.getByRole('button', { name: c.connection.connect });
     fireEvent.click(connect);
     expect(await screen.findByText(c.connection.keyRequired)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(c.connection.keyLabel), { target: { value: KEY } });
     fireEvent.click(connect);
     await confirmIdentity(c.connection.confirmTitle, c.connection.connect);
     expect(await screen.findByText(c.connection.saved)).toBeInTheDocument();
-    expect(bodies).toMatchObject([{ apiKey: KEY, dailyReplyLimit: 500 }]);
+    // Batas bawaan kosong = tanpa batas.
+    expect(bodies).toMatchObject([{ apiKey: KEY, dailyReplyLimit: null }]);
     expectSecretNowhere(view, KEY, spies);
   });
 
@@ -155,6 +185,13 @@ describe('editor agent', () => {
     const name = await screen.findByLabelText(c.editor.profile.name);
     expect(screen.getByRole('checkbox', { name: /CS utama/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /Telegram CS/ })).toBeDisabled();
+    expect(
+      screen.getByRole('checkbox', { name: `Penagihan${c.editor.channels.takenByApp}` }),
+    ).toBeDisabled();
+    expect(screen.getByLabelText(new RegExp(c.editor.handoff.maxReplies))).toHaveValue('20');
+    fireEvent.change(screen.getByLabelText(new RegExp(c.editor.handoff.maxReplies)), {
+      target: { value: '' },
+    });
     fireEvent.change(name, { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: c.editor.save }));
     expect(await screen.findByText('Isi nama agent.')).toBeInTheDocument();
@@ -166,7 +203,12 @@ describe('editor agent', () => {
     fireEvent.click(screen.getByRole('button', { name: c.editor.save }));
     expect(await screen.findByText(c.editor.saved)).toBeInTheDocument();
     expect(bodies).toMatchObject([
-      { name: 'Rani Baru', handoffKeywords: ['cs', 'admin'], channelIds: [CHANNEL_ID] },
+      {
+        name: 'Rani Baru',
+        handoffKeywords: ['cs', 'admin'],
+        maxReplies: null,
+        channelIds: [CHANNEL_ID],
+      },
     ]);
   });
 

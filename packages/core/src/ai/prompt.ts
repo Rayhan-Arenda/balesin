@@ -88,6 +88,23 @@ export function describeMessage(message: {
 }
 
 /**
+ * Riwayat (urut waktu kirim) dengan pesan pelanggan yang BELUM dijawab di akhir. Waktu kirim dari Meta
+ * hanya teliti sampai detik dan webhook bisa terlambat, jadi pesan yang baru datang sesudah balasan
+ * terakhir bisa bercap waktu lebih awal dan tampak sudah dijawab. `number` = urutan kedatangan.
+ */
+export function unansweredLast<
+  Row extends { direction: 'inbound' | 'outbound'; status: string | null; number: number },
+>(rows: readonly Row[]): Row[] {
+  const lastReply = rows.reduce(
+    (last, row) =>
+      row.direction === 'outbound' && row.status !== 'failed' ? Math.max(last, row.number) : last,
+    0,
+  );
+  const waiting = (row: Row) => row.direction === 'inbound' && row.number > lastReply;
+  return [...rows.filter((row) => !waiting(row)), ...rows.filter(waiting)];
+}
+
+/**
  * Percakapan → giliran Claude: pelanggan = `user`, tim/bot = `assistant`. Giliran pertama dan terakhir
  * selalu `user` (syarat API).
  */

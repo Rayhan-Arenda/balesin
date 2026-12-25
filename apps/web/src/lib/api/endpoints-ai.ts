@@ -5,11 +5,15 @@ import {
   aiConnectionTestResponseSchema,
   aiSettingsResponseSchema,
   apiPath,
+  claudeAppResponseSchema,
+  claudeFireTestResponseSchema,
   testAiAgentResponseSchema,
   type AiAgentInput,
   type IdentityConfirmation,
   type TestAiAgentRequest,
   type UpdateAiSettingsRequest,
+  type UpdateClaudeAppRequest,
+  type UpdateClaudeTriggerRequest,
 } from '@balesin/shared';
 import { z } from 'zod';
 import type { ApiClient } from './client';
@@ -51,5 +55,32 @@ export function createAiEndpoints(client: ApiClient) {
       client.request(apiPath(routes.agent, { agentId }), { method: 'DELETE', schema: deleted }),
     test: (body: TestAiAgentRequest) =>
       client.request(routes.test, { method: 'POST', body, schema: testAiAgentResponseSchema }),
+    claudeApp: (signal?: AbortSignal) =>
+      client.request(routes.claudeApp, { schema: claudeAppResponseSchema, signal }),
+    updateClaudeApp: (body: UpdateClaudeAppRequest) =>
+      client.request(routes.claudeApp, { method: 'PUT', body, schema: claudeAppResponseSchema }),
+    removeClaudeApp: (confirmation: IdentityConfirmation) =>
+      client.request(routes.claudeApp, {
+        method: 'DELETE',
+        body: { confirmation },
+        schema: claudeAppResponseSchema,
+      }),
+    rotateClaudeAppKey: (confirmation: IdentityConfirmation) =>
+      client.request(routes.claudeAppKey, {
+        method: 'POST',
+        body: { confirmation },
+        schema: claudeAppResponseSchema,
+      }),
+    updateClaudeTrigger: (body: UpdateClaudeTriggerRequest) =>
+      client.request(routes.claudeTrigger, {
+        method: 'PUT',
+        body,
+        schema: claudeAppResponseSchema,
+      }),
+    testClaudeTrigger: () =>
+      client.request(routes.claudeTriggerTest, {
+        method: 'POST',
+        schema: claudeFireTestResponseSchema,
+      }),
   };
 }

@@ -1,4 +1,5 @@
 import { ExternalLink } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Icon } from '../../components/ui/Icon';
 import { RichText } from '../../components/ui/RichText';
 import { t } from '../../i18n/id';
@@ -6,13 +7,15 @@ import styles from './Channels.module.css';
 
 export interface GuideStep {
   readonly text: string;
-  /** Halaman resmi Meta yang disebut langkah ini; tampil tepat di bawah teksnya. */
+  /** Halaman resmi yang disebut langkah ini; tampil tepat di bawah teksnya. */
   readonly link?: { readonly label: string; readonly href: string };
+  /** Isi tambahan di bawah teks, mis. kotak salin. */
+  readonly content?: ReactNode;
 }
 
 /**
- * Langkah di Meta (docs/SETUP-META.md) dengan lingkaran nomor, pola sama dengan panduan Email
- * pengirim. Tautan hanya ke domain resmi Meta dan selalu membuka tab baru.
+ * Langkah di layanan luar (Meta: docs/SETUP-META.md, Claude) dengan lingkaran nomor, pola sama
+ * dengan panduan Email pengirim. Tautan hanya ke domain resminya dan selalu membuka tab baru.
  */
 export function GuideSteps({ steps }: { steps: readonly GuideStep[] }) {
   if (steps.length === 0) return null;
@@ -35,6 +38,7 @@ export function GuideSteps({ steps }: { steps: readonly GuideStep[] }) {
                 <span className="sr-only"> {t.channels.newTab}</span>
               </a>
             ) : null}
+            {step.content}
           </div>
         </li>
       ))}

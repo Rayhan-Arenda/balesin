@@ -225,6 +225,13 @@ const ROUTES: Readonly<Record<string, Expectation>> = {
   'GET /api/v1/ai/agents/:agentId': 'integrations.manage',
   'PUT /api/v1/ai/agents/:agentId': 'integrations.manage',
   'DELETE /api/v1/ai/agents/:agentId': 'integrations.manage',
+  // Aplikasi Claude (langganan Pro/Max/Ultra); service menuntut `api_keys.manage` juga.
+  'GET /api/v1/ai/claude-app': 'integrations.manage',
+  'PUT /api/v1/ai/claude-app': 'integrations.manage',
+  'DELETE /api/v1/ai/claude-app': 'integrations.manage',
+  'POST /api/v1/ai/claude-app/key': 'integrations.manage',
+  'PUT /api/v1/ai/claude-app/trigger': 'integrations.manage',
+  'POST /api/v1/ai/claude-app/trigger/test': 'integrations.manage',
   'GET /api/v1/settings/alarms/telegram': 'integrations.manage',
   'PUT /api/v1/settings/alarms/telegram': 'integrations.manage',
   'DELETE /api/v1/settings/alarms/telegram': 'integrations.manage',
@@ -487,6 +494,8 @@ const ROUTES: Readonly<Record<string, Expectation>> = {
   'GET /api/v1/public/email/templates': 'apikey:email:read',
   'POST /api/v1/public/email/messages/:emailId/reply': 'apikey:email:send',
   // kompatibel MobiChat: HANYA header X-API-Key + scope (sesi web apa pun → 401)
+  // Konektor Claude (MCP): hanya kunci sambungan Claude, diperiksa lagi di handler (403).
+  'POST /api/mcp': 'apikey:messages:read',
   'GET /api/public/messages': 'mobichat:messages:read',
   'POST /api/public/messages': 'mobichat:messages:send',
   'GET /api/public/conversation-status': 'mobichat:conversations:read',

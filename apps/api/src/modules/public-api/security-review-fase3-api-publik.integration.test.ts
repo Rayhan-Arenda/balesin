@@ -184,7 +184,7 @@ describe('review keamanan Fase 3 — autentikasi API key', () => {
 
   it('log tidak memuat rahasia key maupun header Authorization (sukses, salah, dan buat key)', async () => {
     const key = await createKey(['contacts:read']);
-    const secretPart = key.secret.split('_').at(-1)!;
+    const secretPart = key.secret.slice(-43);
     await api(key.secret, 'GET', `${API_ROUTES.publicApi.contacts}?q=ab`);
     await api(fakeToken(), 'GET', `${API_ROUTES.publicApi.contacts}?q=ab`);
     await api(`${key.secret}x`, 'GET', `${API_ROUTES.publicApi.contacts}?q=ab`);

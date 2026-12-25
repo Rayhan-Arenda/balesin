@@ -5,6 +5,7 @@
  */
 export * from './account-tokens';
 export * from './ai-agents';
+export * from './claude-app';
 export * from './api-keys';
 export * from './attribute-definitions';
 export * from './audit-logs';

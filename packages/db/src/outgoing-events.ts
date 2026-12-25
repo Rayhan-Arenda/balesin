@@ -1,7 +1,7 @@
 import type { ChannelType } from '@balesin/shared';
 import { and, eq, sql } from 'drizzle-orm';
 
-import { activeAiAgent } from './ai-agents';
+import { claudeServesChannel } from './claude-app';
 import type { DbExecutor } from './client';
 import { newId } from './ids';
 import { apiKeys, outgoingEvents, webhookEndpoints } from './schema';
@@ -43,7 +43,7 @@ export async function recordOutgoingEvent(
 
 /**
  * Ada penerima bot yang BENAR-BENAR aktif untuk percakapan baru di channel ini: agent Claude yang
- * terpasang & siap (`activeAiAgent`), atau penerima eksternal untuk jenis `channelType`
+ * terpasang & siap atau aplikasi Claude (`claudeServesChannel`), atau penerima eksternal untuk jenis `channelType`
  * (review bot R1 + generalisasi bot per channel, DECISIONS 2026-11-19): endpoint webhook aktif yang
  * melanggan `message.received` dan
  *  - format `native` → semua jenis channel (body memuat `conversation.channel.type`);
@@ -56,7 +56,7 @@ export async function hasActiveBotReceiver(
   db: DbExecutor,
   input: { organizationId: string; channelId: string; channelType: ChannelType; at: Date },
 ): Promise<boolean> {
-  if (await activeAiAgent(db, input)) return true;
+  if (await claudeServesChannel(db, input)) return true;
   // Format MobiChat hanya untuk WhatsApp; channel lain hanya dilayani endpoint `native`.
   const mobichatClause =
     input.channelType === 'whatsapp'

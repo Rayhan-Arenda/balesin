@@ -8,6 +8,7 @@ import {
   describeMessage,
   generateAgentReply,
   openAiApiKey,
+  unansweredLast,
   type AgentDecision,
   type AgentTurn,
   type AgentUsage,
@@ -35,6 +36,7 @@ import {
   type MessageRow,
 } from '@balesin/db';
 import {
+  AI_AGENT_LIMITS,
   autoMessageName,
   channelHasCustomerWindow,
   emailSenderTrustedForBot,
@@ -46,6 +48,7 @@ import {
 import { Queue, Worker, type Job } from 'bullmq';
 import { and, desc, eq, isNotNull, notInArray, sql } from 'drizzle-orm';
 
+import { fireDueClaudeApps } from './claude-app';
 import type { NotificationProducer } from './notifications';
 import type { QueueConnectionOptions } from './system';
 
@@ -59,7 +62,8 @@ import type { QueueConnectionOptions } from './system';
  * 2. `reply`: aturan Balesin dulu (agent mati, email tak terverifikasi, kata kunci, batas, pesan tanpa
  *    teks), baru Claude. TIDAK ada transaksi selama memanggil Claude.
  * 3. Simpan di satu transaksi: percakapan dikunci dan diperiksa ULANG — sudah diambil agen manusia
- *    atau ada pesan baru → hasil dibuang. `ai_agent_runs.inbound_message_id` unik = jaring terakhir.
+ *    atau ada pesan baru → hasil dibuang. `ai_agent_runs.inbound_message_id` unik = jaring terakhir:
+ *    satu pesan pelanggan paling banyak dibalas sekali.
  *
  * Apa pun yang gagal berakhir sebagai SERAH TERIMA ke antrian tim, tidak pernah diam. Log hanya ID,
  * kode, dan jumlah (tanpa isi pesan, nama, atau prompt).
@@ -79,6 +83,8 @@ export interface AiAgentJobDeps {
 }
 
 export const AI_TICK_INTERVAL_MS = 2_000;
+/** Pemeriksaan chat yang menunggu aplikasi Claude (panggilan otomatis). */
+export const CLAUDE_APP_TICK_INTERVAL_MS = 5_000;
 const QUIET_SECONDS = 4;
 /** Pelanggan yang terus mengetik tetap dijawab setelah selama ini. */
 const MAX_WAIT_SECONDS = 20;
@@ -98,6 +104,7 @@ const DEFAULT_TEXT_LIMIT = 4_096;
 
 export type AiReplyResult = 'replied' | 'handoff' | 'stale';
 
+/** Pesan pelanggan yang terakhir DATANG (bukan yang bercap waktu paling akhir; lihat `unansweredLast`). */
 async function latestInbound(
   db: DbExecutor,
   organizationId: string,
@@ -114,7 +121,7 @@ async function latestInbound(
         notInArray(messages.type, [...NOT_CUSTOMER_TYPES]),
       ),
     )
-    .orderBy(desc(messages.occurredAt), desc(messages.id))
+    .orderBy(desc(messages.number))
     .limit(1);
   return row;
 }
@@ -228,20 +235,29 @@ async function commit(
       decision.action === 'reply' && !canSend
         ? { action: 'handoff', text: null, reason: 'agent_unavailable', usage: decision.usage }
         : decision;
+    const result = {
+      agentId: agent.id,
+      outcome: outcome.action === 'reply' ? ('replied' as const) : ('handoff' as const),
+      reason: outcome.action === 'handoff' ? outcome.reason : null,
+      model: agent.model,
+      ...outcome.usage,
+      durationMs,
+    };
     const [run] = await tx
       .insert(aiAgentRuns)
       .values({
         organizationId: job.organizationId,
-        agentId: agent.id,
         conversationId: conversation.id,
         inboundMessageId: job.messageId,
-        outcome: outcome.action === 'reply' ? 'replied' : 'handoff',
-        reason: outcome.action === 'handoff' ? outcome.reason : null,
-        model: agent.model,
-        ...outcome.usage,
-        durationMs,
+        ...result,
       })
-      .onConflictDoNothing()
+      // Pernah diserahkan ke tim lalu dikembalikan ke bot: pesan yang sama boleh dijawab. Yang sudah
+      // dibalas tidak pernah dibalas lagi.
+      .onConflictDoUpdate({
+        target: [aiAgentRuns.organizationId, aiAgentRuns.inboundMessageId],
+        set: { ...result, replyMessageId: null, createdAt: sql`now()` },
+        setWhere: eq(aiAgentRuns.outcome, 'handoff'),
+      })
       .returning({ id: aiAgentRuns.id });
     if (!run && outcome.action === 'reply') return null;
 
@@ -393,12 +409,28 @@ export async function replyWithAgent(
     return handOff('agent_unavailable');
   }
   const { agent, settings } = active;
+  const [previous] = await db
+    .select({ outcome: aiAgentRuns.outcome })
+    .from(aiAgentRuns)
+    .where(
+      and(
+        eq(aiAgentRuns.organizationId, job.organizationId),
+        eq(aiAgentRuns.inboundMessageId, job.messageId),
+      ),
+    );
+  // Sudah dibalas tetapi masih menunggu (mis. balasannya gagal terkirim lalu chat dikembalikan ke bot):
+  // tanpa ini Claude dipanggil terus dan jawabannya selalu dibuang.
+  if (previous?.outcome === 'replied') return handOff('failed');
   if (!trustedSender(latest, channel.botRequireVerifiedSender))
     return handOff('unsupported_message');
   if (matchesHandoffKeyword(textOf(latest), agent.handoffKeywords)) return handOff('keyword');
   if (unreadable(latest)) return handOff('unsupported_message');
+  const loopSince = new Date(clock().getTime() - AI_AGENT_LIMITS.loopMinutes * 60_000);
   const [replies] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({
+      count: sql<number>`count(*)::int`,
+      recent: sql<number>`(count(*) filter (where ${aiAgentRuns.createdAt} > ${loopSince.toISOString()}::timestamptz))::int`,
+    })
     .from(aiAgentRuns)
     .where(
       and(
@@ -413,8 +445,15 @@ export async function replyWithAgent(
             and ${conversationEvents.kind} = 'bot_resumed'), '-infinity'::timestamptz)`,
       ),
     );
-  if ((replies?.count ?? 0) >= agent.maxReplies) return handOff('max_replies');
-  if ((await aiRepliesLast24h(db, job.organizationId, clock())) >= settings.dailyReplyLimit) {
+  if (agent.maxReplies !== null && (replies?.count ?? 0) >= agent.maxReplies) {
+    return handOff('max_replies');
+  }
+  // Tanpa batas pun dua bot tidak boleh saling membalas selamanya (memakan saldo Claude).
+  if ((replies?.recent ?? 0) >= AI_AGENT_LIMITS.loopReplies) return handOff('loop');
+  if (
+    settings.dailyReplyLimit !== null &&
+    (await aiRepliesLast24h(db, job.organizationId, clock())) >= settings.dailyReplyLimit
+  ) {
     return handOff('daily_limit');
   }
 
@@ -440,7 +479,7 @@ export async function replyWithAgent(
     )
     .orderBy(desc(messages.occurredAt), desc(messages.id))
     .limit(HISTORY_MESSAGES);
-  const turns = history.reverse().map((message): AgentTurn => ({
+  const turns = unansweredLast(history.reverse()).map((message): AgentTurn => ({
     role: message.direction === 'inbound' ? 'customer' : 'team',
     text: textOf(message),
   }));
@@ -505,15 +544,20 @@ export function createAiAgentQueue(options: QueueConnectionOptions): Queue {
 }
 
 export async function scheduleAiAgent(queue: Queue): Promise<void> {
-  await queue.upsertJobScheduler(
-    AI_AGENT_JOBS.tick,
-    { every: AI_TICK_INTERVAL_MS },
-    {
-      name: AI_AGENT_JOBS.tick,
-      data: {},
-      opts: { attempts: 1, removeOnComplete: { count: 20 }, removeOnFail: { count: 50 } },
-    },
-  );
+  for (const [name, every] of [
+    [AI_AGENT_JOBS.tick, AI_TICK_INTERVAL_MS],
+    [AI_AGENT_JOBS.claudeApp, CLAUDE_APP_TICK_INTERVAL_MS],
+  ] as const) {
+    await queue.upsertJobScheduler(
+      name,
+      { every },
+      {
+        name,
+        data: {},
+        opts: { attempts: 1, removeOnComplete: { count: 20 }, removeOnFail: { count: 50 } },
+      },
+    );
+  }
 }
 
 export function createAiAgentWorker(
@@ -538,6 +582,7 @@ export function createAiAgentWorker(
         }
         return { due: due.length };
       }
+      if (job.name === AI_AGENT_JOBS.claudeApp) return { fired: await fireDueClaudeApps(deps) };
       const payload = aiAgentReplyJobPayloadSchema.parse(job.data);
       return replyWithAgent(deps, payload, job.attemptsMade + 1 >= (job.opts.attempts ?? 1));
     },

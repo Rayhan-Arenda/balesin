@@ -103,6 +103,11 @@ export const AUDIT_ACTIONS = {
   aiAgentCreated: 'ai_agent.created',
   aiAgentUpdated: 'ai_agent.updated',
   aiAgentDeleted: 'ai_agent.deleted',
+  /** Sambungan aplikasi Claude (`mode`, jumlah channel, `change`) — kunci & token tidak dicatat. */
+  claudeAppUpdated: 'claude_app.updated',
+  claudeAppDeleted: 'claude_app.deleted',
+  /** Panggilan otomatis ke tugas Claude (`enabled`, `tokenChanged`). */
+  claudeTriggerUpdated: 'claude_app.trigger_updated',
   /**
    * Akses per channel diubah (tahap 9.0): `mode`/`previousMode`, departemen & pengguna yang
    * ditambah/dicabut (ID + nama tampilan), jumlah akhir. Tanpa data pelanggan.
@@ -390,6 +395,9 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'ai_agent.created': 'AI Agent dibuat',
   'ai_agent.updated': 'AI Agent diubah',
   'ai_agent.deleted': 'AI Agent dihapus',
+  'claude_app.updated': 'Sambungan aplikasi Claude diubah',
+  'claude_app.deleted': 'Aplikasi Claude diputus',
+  'claude_app.trigger_updated': 'Panggilan otomatis Claude diubah',
   'channel.access_updated': 'Akses channel diubah',
   'template.created': 'Template pesan dibuat (draf)',
   'template.updated': 'Template pesan diubah',

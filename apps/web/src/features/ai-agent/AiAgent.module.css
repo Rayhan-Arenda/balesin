@@ -202,6 +202,159 @@ ol.steps,
   font-weight: var(--weight-semibold);
 }
 
+/* ---------- Aplikasi Claude ---------- */
+
+.fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+}
+
+legend.legend {
+  margin-bottom: var(--space-8);
+}
+
+/* Pilihan tunggal berketerangan; ukuran dan warnanya sama dengan `Checkbox`. */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--size-touch);
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  font-size: var(--text-14);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.choice:has(.radio:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.radio {
+  flex: none;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  margin: 0;
+  border: 2px solid var(--ink-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  cursor: pointer;
+  appearance: none;
+}
+
+.radio:checked {
+  border: 6px solid var(--primary);
+}
+
+.radio:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.segments {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+}
+
+.segment {
+  min-width: 7rem;
+  height: calc(var(--size-control) - 2px);
+  padding: 0 var(--space-16);
+  color: var(--ink-2);
+  font-size: var(--text-14);
+  font-weight: var(--weight-semibold);
+}
+
+.segment + .segment {
+  border-left: 1px solid var(--line);
+}
+
+.segment[aria-checked='true'] {
+  background: var(--primary-soft);
+  color: var(--ink);
+}
+
+.segment:focus-visible {
+  outline-offset: -3px;
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: 100%;
+  min-width: 0;
+  padding-top: var(--space-4);
+}
+
+.copyLabel {
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+}
+
+.copyBox {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.copyValue {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--size-control);
+  max-height: 16rem;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-13);
+  line-height: var(--leading-text);
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  user-select: all;
+}
+
+.copyProse {
+  font-family: var(--font-sans);
+  white-space: pre-wrap;
+}
+
+.run {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--size-touch);
+  padding: var(--space-8) var(--space-16);
+}
+
+.runLink {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--size-control);
+  font-size: var(--text-13);
+  font-weight: var(--weight-semibold);
+}
+
 /* ---------- Skill & berkas ---------- */
 
 .upload {
@@ -385,6 +538,36 @@ ul.files,
   .steps a {
     min-height: var(--size-touch);
     padding-top: 0;
+  }
+
+  .copyBox {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .segments {
+    display: flex;
+    align-self: stretch;
+  }
+
+  .segment {
+    flex: 1;
+    height: var(--size-touch);
+  }
+
+  .run {
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-12);
+    padding: var(--space-12);
+  }
+
+  .run .rowMain {
+    flex: 1 1 100%;
+  }
+
+  .runLink {
+    order: 1;
+    min-height: var(--size-touch);
   }
 
   .testForm button {

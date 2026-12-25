@@ -535,6 +535,17 @@ const aiAgentNewRoute = createRoute({
   ),
 });
 
+const claudeAppRoute = createRoute({
+  getParentRoute,
+  path: 'ai-agent/claude',
+  staticData: { page: { title: t.aiAgent.claudeApp.title, parent: 'aiAgents' } },
+  beforeLoad: ({ context }) => guardNavRoute(context.session, navPermission('/ai-agent')),
+  component: lazyRouteComponent(
+    () => import('../features/ai-agent/ClaudeAppPage'),
+    'ClaudeAppPage',
+  ),
+});
+
 const aiAgentRoute = createRoute({
   getParentRoute,
   path: 'ai-agent/$agentId',
@@ -870,6 +881,7 @@ const appChildren = [
   webhooksRoute,
   aiAgentsRoute,
   aiAgentNewRoute,
+  claudeAppRoute,
   aiAgentRoute,
   connectorsRoute,
   alarmsRoute,

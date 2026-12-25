@@ -127,7 +127,7 @@ export function createAiAgentsService(deps: AiAgentsServiceDeps) {
     return {
       connected: row !== undefined,
       apiKeyTail: row?.apiKeyTail ?? null,
-      dailyReplyLimit: row?.dailyReplyLimit ?? AI_AGENT_LIMITS.dailyReplies.default,
+      dailyReplyLimit: row?.dailyReplyLimit ?? null,
       repliesLast24h: await aiRepliesLast24h(db, organizationId, now()),
       lastTestCode: row?.lastTestCode ?? null,
       lastTestedAt: row?.lastTestedAt?.toISOString() ?? null,
@@ -203,7 +203,12 @@ export function createAiAgentsService(deps: AiAgentsServiceDeps) {
     const org = auth.organizationId;
     const wanted = [...new Set(input.channelIds)];
     const locked = await tx
-      .select({ id: channels.id, agentId: channels.aiAgentId, name: channels.name })
+      .select({
+        id: channels.id,
+        agentId: channels.aiAgentId,
+        name: channels.name,
+        claudeApp: channels.claudeAppEnabled,
+      })
       .from(channels)
       .where(and(eq(channels.organizationId, org), isNull(channels.deletedAt)))
       .orderBy(asc(channels.id))
@@ -215,7 +220,9 @@ export function createAiAgentsService(deps: AiAgentsServiceDeps) {
         ? 'Channel tidak ditemukan.'
         : channel.agentId !== null && channel.agentId !== agentId
           ? `Channel ${channel.name} sudah dijawab agent lain. Lepas dulu dari agent itu.`
-          : null;
+          : channel.claudeApp
+            ? `Channel ${channel.name} dibuka lewat aplikasi Claude. Lepas dulu dari sambungan itu.`
+            : null;
       if (message) {
         throw new AppError('VALIDATION_ERROR', {
           message,
@@ -445,6 +452,7 @@ export function createAiAgentsService(deps: AiAgentsServiceDeps) {
           name: channels.name,
           type: channels.type,
           agentId: channels.aiAgentId,
+          claudeApp: channels.claudeAppEnabled,
           botEnabled: channels.botEnabled,
         })
         .from(channels)

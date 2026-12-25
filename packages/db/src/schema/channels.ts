@@ -174,6 +174,8 @@ export const channels = pgTable(
      * (webhook) atau tanpa bot. Saklar, jam kerja, dan batas waktu bot di atas berlaku sama.
      */
     aiAgentId: uuid('ai_agent_id'),
+    /** Boleh dibuka aplikasi Claude lewat konektor (`claude_apps`); tidak bersama `ai_agent_id`. */
+    claudeAppEnabled: boolean('claude_app_enabled').notNull().default(false),
     /**
      * Fase 5: percakapan BARU dari pelanggan di channel ini langsung masuk departemen ini
      * (diatur dari Pengaturan → Departemen). Kosong = tanpa departemen.
@@ -209,6 +211,10 @@ export const channels = pgTable(
       .on(table.organizationId, table.waPhoneNumberId)
       .where(sql`${table.deletedAt} is null and ${table.type} = 'whatsapp'`),
     index('channels_organization_id_created_at_idx').on(table.organizationId, table.createdAt),
+    check(
+      'channels_single_claude',
+      sql`not (${table.claudeAppEnabled} and ${table.aiAgentId} is not null)`,
+    ),
     foreignKey({
       name: 'channels_organization_id_ai_agent_id_fk',
       columns: [table.organizationId, table.aiAgentId],

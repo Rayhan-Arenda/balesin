@@ -48,9 +48,8 @@ export const aiSettings = pgTable(
       .references(() => organizations.id, { onDelete: 'restrict' }),
     apiKeyEncrypted: text('api_key_encrypted').notNull(),
     apiKeyTail: text('api_key_tail').notNull(),
-    dailyReplyLimit: integer('daily_reply_limit')
-      .notNull()
-      .default(AI_AGENT_LIMITS.dailyReplies.default),
+    /** `null` = tanpa batas (bawaan). */
+    dailyReplyLimit: integer('daily_reply_limit'),
     lastTestCode: text('last_test_code').$type<AiConnectionCode>(),
     lastTestedAt: timestamptz('last_tested_at'),
     updatedByUserId: uuid('updated_by_user_id'),
@@ -100,7 +99,8 @@ export const aiAgents = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     handoffMessage: text('handoff_message'),
-    maxReplies: integer('max_replies').notNull().default(AI_AGENT_LIMITS.maxReplies.default),
+    /** `null` = tanpa batas (bawaan). */
+    maxReplies: integer('max_replies'),
     updatedByUserId: uuid('updated_by_user_id'),
     deletedAt: timestamptz('deleted_at'),
     createdAt: createdAtColumn(),

@@ -54,6 +54,8 @@ describe('migrasi dari nol', () => {
       'channel_access_users',
       'channel_avatars',
       'channels',
+      'claude_app_runs',
+      'claude_apps',
       'contact_events',
       'contact_tags',
       'contacts',
@@ -177,6 +179,8 @@ describe('migrasi dari nol', () => {
     'content_id',
     // 9B: `Message-ID` salinan draf di server IMAP (header email, bukan UUID kita).
     'server_message_id',
+    // Aplikasi Claude: ID tugas otomatis dari Anthropic (`trig_…`).
+    'trigger_routine_id',
   ]);
 
   it('semua kolom waktu bertipe timestamptz dan semua id bertipe uuid', async () => {

@@ -373,6 +373,7 @@ function AgentEditor({
           />
           <TextField
             label={c.handoff.maxReplies}
+            optional
             hint={c.handoff.maxRepliesHint}
             value={form.maxReplies}
             onChange={(event) => set('maxReplies', event.target.value)}
@@ -416,7 +417,7 @@ function AgentEditor({
                   <Checkbox
                     key={channel.id}
                     checked={form.channelIds.includes(channel.id)}
-                    disabled={other !== null}
+                    disabled={other !== null || channel.claudeApp}
                     onChange={(event) =>
                       set(
                         'channelIds',
@@ -429,9 +430,11 @@ function AgentEditor({
                     <span className={styles.channelName}>
                       {channel.name}
                       <span className={styles.rowMeta}>
-                        {other !== null
-                          ? c.channels.taken(other)
-                          : (t.contacts.channelLabels[channel.type] ?? channel.type)}
+                        {channel.claudeApp
+                          ? c.channels.takenByApp
+                          : other !== null
+                            ? c.channels.taken(other)
+                            : (t.contacts.channelLabels[channel.type] ?? channel.type)}
                       </span>
                     </span>
                   </Checkbox>

@@ -2,7 +2,8 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 /**
- * Server Claude TIRUAN di loopback (tes & stack E2E): `GET /v1/models/:id` dan `POST /v1/messages`.
+ * Server Claude TIRUAN di loopback (tes & stack E2E): `GET /v1/models/:id`, `POST /v1/messages`, dan
+ * pemicu tugas `POST /v1/claude_code/routines/:id/fire`.
  * Tidak pernah memanggil Anthropic.
  */
 export interface FakeClaudeRequest {
@@ -22,8 +23,20 @@ export type FakeClaudeAnswer =
   | { status: number; type?: string }
   | { stopReason: string; text?: string };
 
+/** Satu panggilan ke tugas Claude. */
+export interface FakeClaudeFire {
+  routineId: string;
+  token: string;
+  text: string;
+}
+
 export interface FakeClaude {
   url: string;
+  fires: FakeClaudeFire[];
+  /** Jawaban pemicu tugas: status HTTP + `Retry-After` opsional. */
+  fireAnswer: { status: number; retryAfter?: number };
+  /** Dipanggil setelah tugas diterima (mis. meniru Claude yang membuka konektor). */
+  onFire: ((fire: FakeClaudeFire) => void) | null;
   requests: FakeClaudeRequest[];
   /** Kunci yang diterima; kosong = semua kunci diterima. */
   validKeys: Set<string>;
@@ -53,6 +66,27 @@ export async function startFakeClaude(port = 0): Promise<FakeClaude> {
       const fail = (status: number, type = 'api_error') =>
         send(status, { type: 'error', error: { type, message: 'galat tiruan rahasia' } });
       const apiKey = (request.headers.authorization ?? '').replace(/^Bearer /, '');
+      const routine = /^\/v1\/claude_code\/routines\/([^/]+)\/fire$/.exec(request.url ?? '');
+      if (request.method === 'POST' && routine) {
+        const { text } = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { text: string };
+        const fire = { routineId: routine[1] ?? '', token: apiKey, text };
+        fake.fires.push(fire);
+        if (fake.fireAnswer.status !== 200) {
+          if (fake.fireAnswer.retryAfter !== undefined) {
+            response.setHeader('retry-after', String(fake.fireAnswer.retryAfter));
+          }
+          fail(fake.fireAnswer.status);
+          return;
+        }
+        const id = `session_tiruan${String(fake.fires.length)}`;
+        send(200, {
+          type: 'routine_fire',
+          claude_code_session_id: id,
+          claude_code_session_url: `https://claude.ai/code/${id}`,
+        });
+        fake.onFire?.(fire);
+        return;
+      }
       if (fake.validKeys.size > 0 && !fake.validKeys.has(apiKey)) {
         fail(401, 'authentication_error');
         return;
@@ -107,10 +141,16 @@ export async function startFakeClaude(port = 0): Promise<FakeClaude> {
   const fake: FakeClaude = {
     url: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
     requests: [],
+    fires: [],
+    fireAnswer: { status: 200 },
+    onFire: null,
     validKeys: new Set(),
     answer: DEFAULT_ANSWER,
     reset() {
       fake.requests.length = 0;
+      fake.fires.length = 0;
+      fake.fireAnswer = { status: 200 };
+      fake.onFire = null;
       fake.validKeys.clear();
       fake.answer = DEFAULT_ANSWER;
     },
