@@ -21,7 +21,7 @@
     "imapflow": "2.12.1",
     "ioredis": "catalog:",
     "mailparser": "3.14.5",
-    "nodemailer": "10.5.0",
+    "nodemailer": "11.2.0",
     "pg": "catalog:",
     "pino": "catalog:",
     "qrcode-generator": "2.0.4",
